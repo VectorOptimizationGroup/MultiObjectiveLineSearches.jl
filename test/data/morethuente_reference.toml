@@ -1,0 +1,1760 @@
+# Referência do solver interno Moré–Thuente (dcsrch/dcstep do MINPACK-2) nas funções de MT 1994 §5
+#
+# Gerado por driver próprio a partir do LSVecOpt (GPL) / MINPACK-2;
+# nenhum código copiado. Arquivo de dados numéricos (referência de teste),
+# sem texto de código das fontes. Receita, driver e conferência com os papers:
+# MultiObjectiveLineSearches.jl/ResearchMemory (KNOW-005 e log da F2, 2026-12-09).
+#
+# Fontes (SHA-256):
+#   MINPACK-2 csrch/dcsrch.f       b5ca16e64d41b67fbc997a8e97a2f027ce780f10e5489e98f626e684f8fcf807
+#   MINPACK-2 csrch/dcstep.f       8b15173239db2336be6dbd5d2eac137f155c2d17ff5df69a2f3c0693bcd72af9
+#   MINPACK-2 csrch/csrch.tar.gz   d379f4dda90f7ea8a0af2f0ca35f7eabd1861a0ac3c93e067d82316540ddb283
+#   bfgsMOP/morethuente.f          2bdb6425430413564ebabb5d32dc99476aabde8a69117b76ce0d86351cb67539
+# Compilador: GNU Fortran 13.1.0 (MinGW-W64 x86_64-msvcrt-posix-seh, Brecht Sanders), x86_64-w64-mingw32, Windows 11
+# Flags dos valores gravados: -O0 -ffp-contract=off (sem FMA).
+# -O3: mesmos caminhos (status, contagens, número de passos); diferenças só
+#      nos últimos bits, vindas das funções-teste do driver, não das buscas
+#      (busca compilada com -O3 + funções com -O0 = bit a bit igual a -O0).
+# Data: 2026-12-09
+# Parâmetros como no driver de teste do MINPACK-2 (csrch.tar.gz: dmain.f/csrch.in):
+#   xtol = 1e-10, stpmin = 0, stpmax = 4*max(1, alpha0). MT 1994 não os fixa.
+# critério "two_sided": dcsrch original, |phi'| <= eta*|phi'(0)|.
+# critério "lower_only": dcsrch modificado das cópias de W/G (bfgsMOP),
+#   phi' >= eta*phi'(0) e phi' <= tol, com tol = 1e99.
+# nfev = retornos com task = FG (cada um avalia phi e phi' juntos);
+# passos = pontos de teste em ordem; passo = stp na saída.
+# Campos tabela_*: valores impressos em MT 1994 (pp. 304–305) ou citados no texto (texto_*).
+
+[proveniencia]
+gerador = "driver F2 próprio (Fortran) + gen_toml.py"
+data = "2026-12-09"
+compilador = "GNU Fortran 13.1.0 (MinGW-W64 x86_64-msvcrt-posix-seh, Brecht Sanders), x86_64-w64-mingw32, Windows 11"
+flags = "-O0 -ffp-contract=off"
+nota = "gerado por driver próprio a partir do LSVecOpt (GPL) / MINPACK-2; nenhum código copiado"
+[funcoes.f1]
+equacao = "(5.1)"
+formula = "phi(a) = -a/(a^2 + beta)"
+parametros = "beta = 2"
+figura = "Fig. 3"
+local = "More1994Line §5, pp. 300–302"
+[funcoes.f2]
+equacao = "(5.2)"
+formula = "phi(a) = (a + beta)^5 - 2(a + beta)^4"
+parametros = "beta = 0.004"
+figura = "Fig. 4"
+local = "More1994Line §5, pp. 300–302"
+[funcoes.f3]
+equacao = "(5.3)"
+formula = "phi(a) = phi0(a) + 2(1 - beta)/(l*pi) * sin(l*pi*a/2); phi0 = 1 - a (a <= 1 - beta), a - 1 (a >= 1 + beta), (a - 1)^2/(2 beta) + beta/2 (senão)"
+parametros = "beta = 0.01, l = 39"
+figura = "Fig. 5"
+local = "More1994Line §5, pp. 300–302"
+[funcoes.f4]
+equacao = "(5.4)"
+formula = "phi(a) = gamma(b1) sqrt((1 - a)^2 + b2^2) + gamma(b2) sqrt(a^2 + b1^2), gamma(b) = sqrt(1 + b^2) - b"
+parametros = "b1 = 0.001, b2 = 0.001"
+figura = "Fig. 6"
+local = "More1994Line §5, pp. 300–302"
+[funcoes.f5]
+equacao = "(5.4)"
+formula = "idem (5.4)"
+parametros = "b1 = 0.01, b2 = 0.001"
+figura = "Fig. 7"
+local = "More1994Line §5, pp. 300–302"
+[funcoes.f6]
+equacao = "(5.4)"
+formula = "idem (5.4)"
+parametros = "b1 = 0.001, b2 = 0.01"
+figura = "Fig. 8"
+local = "More1994Line §5, pp. 300–302"
+[[caso]]
+id = "mt_tabelas-f1-mu=0.001-eta=0.1-a0=0.001"
+conjunto = "mt_tabelas"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.001
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.365
+phi = -0.35333173708494847
+dphi = -0.009164456576588403
+nfev = 6
+passos = [0.001, 0.005, 0.021, 0.085, 0.341, 1.365]
+tabela = "I"
+tabela_info = 1
+tabela_m = 6
+tabela_alpha_m = "1.4"
+tabela_dphi = "-9.2 10^-3"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f1-mu=0.001-eta=0.1-a0=0.1"
+conjunto = "mt_tabelas"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.001
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.4413720790892741
+phi = -0.35348943663407234
+dphi = 0.004664465732422236
+nfev = 3
+passos = [0.1, 0.5, 1.4413720790892741]
+tabela = "I"
+tabela_info = 1
+tabela_m = 3
+tabela_alpha_m = "1.4"
+tabela_dphi = "4.7 10^-3"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f1-mu=0.001-eta=0.1-a0=10"
+conjunto = "mt_tabelas"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.001
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 10.0
+phi = -0.09803921568627451
+dphi = 0.009419454056132258
+nfev = 1
+passos = [10.0]
+tabela = "I"
+tabela_info = 1
+tabela_m = 1
+tabela_alpha_m = "10"
+tabela_dphi = "9.4 10^-3"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f1-mu=0.001-eta=0.1-a0=1000"
+conjunto = "mt_tabelas"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.001
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 36.88760696396662
+phi = -0.02706958794345554
+dphi = 0.000731685550215603
+nfev = 4
+passos = [1000.0, 332.83537094698613, 110.78382764820593, 36.88760696396662]
+tabela = "I"
+tabela_info = 1
+tabela_m = 4
+tabela_alpha_m = "37"
+tabela_dphi = "7.3 10^-4"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f2-mu=0.1-eta=0.1-a0=0.001"
+conjunto = "mt_tabelas"
+funcao = "f2"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.5960000000033558
+phi = -2.6214399999999998
+dphi = 6.873079883007449e-11
+nfev = 12
+passos = [0.001, 0.005, 0.021, 0.085, 0.341, 1.365, 4.0, 1.7983684941046372, 1.5785109363286396, 1.5965609920979795, 1.595981207910862, 1.5960000000033558]
+tabela = "II"
+tabela_info = 1
+tabela_m = 12
+tabela_alpha_m = "1.6"
+tabela_dphi = "7.1 10^-9"
+confere_tabela = false
+nota = "phi'(alpha_m) impresso 7.1 10^-9; nesta execução 6.87e-11 (csrch.sun4 do MINPACK-2: 0.69D-10)"
+[[caso]]
+id = "mt_tabelas-f2-mu=0.1-eta=0.1-a0=0.1"
+conjunto = "mt_tabelas"
+funcao = "f2"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.5960000000049348
+phi = -2.6214399999999998
+dphi = 1.0106049330715905e-10
+nfev = 8
+passos = [0.1, 0.5, 2.1, 1.1322375187701144, 1.6024085266778745, 1.5847382834276726, 1.5959997953704894, 1.5960000000049348]
+tabela = "II"
+tabela_info = 1
+tabela_m = 8
+tabela_alpha_m = "1.6"
+tabela_dphi = "10 10^-10"
+confere_tabela = true
+nota = "phi'(alpha_m) impresso \"10 10^-10\" (provável 1.0 10^-10; o driver de teste do MINPACK-2 imprime 0.10D-09)"
+[[caso]]
+id = "mt_tabelas-f2-mu=0.1-eta=0.1-a0=10"
+conjunto = "mt_tabelas"
+funcao = "f2"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.5959999997572036
+phi = -2.6214399999999998
+dphi = -4.97247043540483e-09
+nfev = 8
+passos = [10.0, 2.306989958039605, 0.6872867127876888, 1.5661413536177329, 1.6123738059384736, 1.5950681262488933, 1.5960001387963494, 1.5959999997572036]
+tabela = "II"
+tabela_info = 1
+tabela_m = 8
+tabela_alpha_m = "1.6"
+tabela_dphi = "-5.0 10^-9"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f2-mu=0.1-eta=0.1-a0=1000"
+conjunto = "mt_tabelas"
+funcao = "f2"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.595999998872531
+phi = -2.6214399999999998
+dphi = -2.3090564127414837e-08
+nfev = 11
+passos = [1000.0, 222.29565484593803, 49.472816490427086, 11.069352144736474, 2.543368556030315, 0.7201153415592904, 1.6296513166653739, 1.351222979788147, 1.5950402760316595, 1.596000625800758, 1.595999998872531]
+tabela = "II"
+tabela_info = 1
+tabela_m = 11
+tabela_alpha_m = "1.6"
+tabela_dphi = "-2.3 10^-8"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f3-mu=0.1-eta=0.1-a0=0.001"
+conjunto = "mt_tabelas"
+funcao = "f3"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9999996797968318
+phi = -0.011160348059556801
+dphi = -5.1440141434894865e-05
+nfev = 12
+passos = [0.001, 0.005, 0.021, 0.085, 0.261251022306403, 0.966255111532015, 3.786271468434463, 1.604425998192695, 1.0843896525734293, 0.9967520447385962, 1.0001340195137303, 0.9999996797968318]
+tabela = "III"
+tabela_info = 1
+tabela_m = 12
+tabela_alpha_m = "1.0"
+tabela_dphi = "-5.1 10^-5"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f3-mu=0.1-eta=0.1-a0=0.1"
+conjunto = "mt_tabelas"
+funcao = "f3"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9999988033548208
+phi = -0.011160347952771401
+dphi = -0.00019223918859756037
+nfev = 12
+passos = [0.1, 0.5, 2.1, 0.651872263766402, 0.9483702063173818, 1.524185103158691, 1.067764735720512, 0.9858519280776707, 0.9998098777134017, 0.9999642774916597, 1.0338645066060859, 0.9999988033548208]
+tabela = "III"
+tabela_info = 1
+tabela_m = 12
+tabela_alpha_m = "1.0"
+tabela_dphi = "-1.9 10^-4"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f3-mu=0.1-eta=0.1-a0=10"
+conjunto = "mt_tabelas"
+funcao = "f3"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9999999876178056
+phi = -0.011160348067780136
+dphi = -1.989180292839931e-06
+nfev = 10
+passos = [10.0, 0.020789930743934548, 1.044124914011968, 0.3618865163650353, 0.8824993236032532, 0.9811565020243171, 1.0172331467037945, 0.999404769879857, 1.000275751217961, 0.9999999876178056]
+tabela = "III"
+tabela_info = 1
+tabela_m = 10
+tabela_alpha_m = "1.0"
+tabela_dphi = "-2.0 10^-6"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f3-mu=0.1-eta=0.1-a0=1000"
+conjunto = "mt_tabelas"
+funcao = "f3"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9999999017146377
+phi = -0.011160348067016518
+dphi = -1.5789390735890753e-05
+nfev = 13
+passos = [1000.0, 4.883371421479075, 0.01594224199905388, 0.5077047302537128, 2.695538075866394, 0.5731707393408647, 1.0730883346406106, 1.0440774439785794, 0.927969946056126, 1.0117927501914992, 0.9984400237894963, 1.0001955402263758, 0.9999999017146377]
+tabela = "III"
+tabela_info = 1
+tabela_m = 13
+tabela_alpha_m = "1.0"
+tabela_dphi = "-1.6 10^-5"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f4-mu=0.001-eta=0.001-a0=0.001"
+conjunto = "mt_tabelas"
+funcao = "f4"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.085
+phi = 0.99900692217183
+dphi = -6.853119330718638e-05
+nfev = 4
+passos = [0.001, 0.005, 0.021, 0.085]
+tabela = "IV"
+tabela_info = 1
+tabela_m = 4
+tabela_alpha_m = "0.08"
+tabela_dphi = "-6.9 10^-5"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f4-mu=0.001-eta=0.001-a0=0.1"
+conjunto = "mt_tabelas"
+funcao = "f4"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.1
+phi = 0.9990060498776128
+dphi = -4.932961265591285e-05
+nfev = 1
+passos = [0.1]
+tabela = "IV"
+tabela_info = 1
+tabela_m = 1
+tabela_alpha_m = "0.10"
+tabela_dphi = "-4.9 10^-5"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f4-mu=0.001-eta=0.001-a0=10"
+conjunto = "mt_tabelas"
+funcao = "f4"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.3491046164172457
+phi = 0.9990026982052094
+dphi = -2.91947426489525e-06
+nfev = 3
+passos = [10.0, 0.997893884061115, 0.3491046164172457]
+tabela = "IV"
+tabela_info = 1
+tabela_m = 3
+tabela_alpha_m = "0.35"
+tabela_dphi = "-2.9 10^-6"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f4-mu=0.001-eta=0.001-a0=1000"
+conjunto = "mt_tabelas"
+funcao = "f4"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.8294012431694555
+phi = 0.9990040301408152
+dphi = 1.6436077725168197e-05
+nfev = 4
+passos = [1000.0, 89.4104314416835, 8.080879031316798, 0.8294012431694555]
+tabela = "IV"
+tabela_info = 1
+tabela_m = 4
+tabela_alpha_m = "0.83"
+tabela_dphi = "1.6 10^-5"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f5-mu=0.001-eta=0.001-a0=0.001"
+conjunto = "mt_tabelas"
+funcao = "f5"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.07501087060006814
+phi = 0.9913848899145841
+dphi = 0.00019025468660760492
+nfev = 6
+passos = [0.001, 0.005, 0.021, 0.085, 0.0563129432765469, 0.07501087060006814]
+tabela = "V"
+tabela_info = 1
+tabela_m = 6
+tabela_alpha_m = "0.075"
+tabela_dphi = "1.9 10^-4"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f5-mu=0.001-eta=0.001-a0=0.1"
+conjunto = "mt_tabelas"
+funcao = "f5"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.07751042197802409
+phi = 0.9913860627669915
+dphi = 0.0007393491758255211
+nfev = 3
+passos = [0.1, 0.04042547681354204, 0.07751042197802409]
+tabela = "V"
+tabela_info = 1
+tabela_m = 3
+tabela_alpha_m = "0.078"
+tabela_dphi = "7.4 10^-4"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f5-mu=0.001-eta=0.001-a0=10"
+conjunto = "mt_tabelas"
+funcao = "f5"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.07314201106894994
+phi = 0.9913849470272214
+dphi = -0.00025691476741929176
+nfev = 7
+passos = [10.0, 0.9948211818775826, 0.33627765766759665, 0.11740285195083253, 0.03991696966328305, 0.08053291559819367, 0.07314201106894994]
+tabela = "V"
+tabela_info = 1
+tabela_m = 7
+tabela_alpha_m = "0.073"
+tabela_dphi = "-2.6 10^-4"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f5-mu=0.001-eta=0.001-a0=1000"
+conjunto = "mt_tabelas"
+funcao = "f5"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.07615927320141007
+phi = 0.9913852581625969
+dphi = 0.00044913466070928276
+nfev = 8
+passos = [1000.0, 89.12122387254462, 8.029114025550726, 0.8223749381397483, 0.27710950883134855, 0.0942172330026585, 0.04999288053336036, 0.07615927320141007]
+tabela = "V"
+tabela_info = 1
+tabela_m = 8
+tabela_alpha_m = "0.076"
+tabela_dphi = "4.5 10^-4"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f6-mu=0.001-eta=0.001-a0=0.001"
+conjunto = "mt_tabelas"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9279032286386139
+phi = 0.9913853531397248
+dphi = 0.0005220282184056346
+nfev = 13
+passos = [0.001, 0.005, 0.021, 0.085, 0.341, 1.365, 0.3581224847309704, 1.02266164480853, 0.5922541398372245, 0.8763230931182862, 0.972906537233847, 0.9157186417522336, 0.9279032286386139]
+tabela = "VI"
+tabela_info = 1
+tabela_m = 13
+tabela_alpha_m = "0.93"
+tabela_dphi = "5.2 10^-4"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f6-mu=0.001-eta=0.001-a0=0.1"
+conjunto = "mt_tabelas"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9261500138380064
+phi = 0.9913848267834461
+dphi = 8.358849749157127e-05
+nfev = 11
+passos = [0.1, 0.5, 2.1, 0.5033027667641685, 1.5571229406998175, 0.5072435837211298, 1.2001639593270637, 0.5878811160004083, 0.9919877925960008, 0.7983472668371938, 0.9261500138380064]
+tabela = "VI"
+tabela_info = 1
+tabela_m = 11
+tabela_alpha_m = "0.93"
+tabela_dphi = "8.4 10^-5"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f6-mu=0.001-eta=0.001-a0=10"
+conjunto = "mt_tabelas"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.924781673432206
+phi = 0.9913849343312899
+dphi = -0.0002378843808549247
+nfev = 8
+passos = [10.0, 1.001454546563174, 0.5076952642709651, 0.5121796940081288, 0.8351010966944585, 0.9448943736078107, 0.8900619025118426, 0.924781673432206]
+tabela = "VI"
+tabela_info = 1
+tabela_m = 8
+tabela_alpha_m = "0.92"
+tabela_dphi = "-2.4 10^-4"
+confere_tabela = true
+[[caso]]
+id = "mt_tabelas-f6-mu=0.001-eta=0.001-a0=1000"
+conjunto = "mt_tabelas"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.001
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9243979067536415
+phi = 0.9913850423773007
+dphi = -0.0003249796065141197
+nfev = 11
+passos = [1000.0, 89.6961611686064, 8.132583947243628, 0.8369774696753841, 0.8429492918573788, 4.487766619550503, 0.8463354110668123, 0.9651322243346251, 0.9124553919820417, 0.9310263946796761, 0.9243979067536415]
+tabela = "VI"
+tabela_info = 1
+tabela_m = 11
+tabela_alpha_m = "0.92"
+tabela_dphi = "-3.2 10^-4"
+confere_tabela = true
+[[caso]]
+id = "mt_texto-f1-mu=0.1-eta=0.1-a0=0.001"
+conjunto = "mt_texto"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.365
+phi = -0.35333173708494847
+dphi = -0.009164456576588403
+nfev = 6
+passos = [0.001, 0.005, 0.021, 0.085, 0.341, 1.365]
+texto_local = "pp. 302–303: alpha_3 ≈ 1,6 (alpha0 = 10) e alpha_7 ≈ 1,6 (alpha0 = 1e3); demais alpha0 sem mudança em relação à Tabela I"
+[[caso]]
+id = "mt_texto-f1-mu=0.1-eta=0.1-a0=0.1"
+conjunto = "mt_texto"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.4413720790892741
+phi = -0.35348943663407234
+dphi = 0.004664465732422236
+nfev = 3
+passos = [0.1, 0.5, 1.4413720790892741]
+texto_local = "pp. 302–303: alpha_3 ≈ 1,6 (alpha0 = 10) e alpha_7 ≈ 1,6 (alpha0 = 1e3); demais alpha0 sem mudança em relação à Tabela I"
+[[caso]]
+id = "mt_texto-f1-mu=0.1-eta=0.1-a0=10"
+conjunto = "mt_texto"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.6496062202961277
+phi = -0.34940396127865014
+dphi = 0.03235573027510916
+nfev = 3
+passos = [10.0, 3.004295807452922, 1.6496062202961277]
+texto_nfev = 3
+confere_texto = true
+texto_local = "pp. 302–303: alpha_3 ≈ 1,6 (alpha0 = 10) e alpha_7 ≈ 1,6 (alpha0 = 1e3); demais alpha0 sem mudança em relação à Tabela I"
+[[caso]]
+id = "mt_texto-f1-mu=0.1-eta=0.1-a0=1000"
+conjunto = "mt_texto"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.1
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.627822167092534
+phi = -0.35008396360807553
+dphi = 0.03005478130350131
+nfev = 7
+passos = [1000.0, 286.60955420418736, 82.14940021232795, 23.56128105541488, 6.810837200360739, 2.158252447920217, 1.627822167092534]
+texto_nfev = 7
+confere_texto = true
+texto_local = "pp. 302–303: alpha_3 ≈ 1,6 (alpha0 = 10) e alpha_7 ≈ 1,6 (alpha0 = 1e3); demais alpha0 sem mudança em relação à Tabela I"
+[[caso]]
+id = "mt_texto-f1-mu=0.1-eta=0.001-a0=0.001"
+conjunto = "mt_texto"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.1
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.4142083688748128
+phi = -0.3535533905908897
+dphi = -9.180945206978849e-07
+nfev = 9
+passos = [0.001, 0.005, 0.021, 0.085, 0.341, 1.365, 2.4914, 1.4253019568047909, 1.4142083688748128]
+texto_nfev = 8
+confere_texto = false
+nota = "texto de MT cita 8 avaliações; nesta execução 9"
+texto_local = "p. 303: 8, 4, 6 e 10 avaliações para alpha0 = 1e-3, 1e-1, 10, 1e3"
+[[caso]]
+id = "mt_texto-f1-mu=0.1-eta=0.001-a0=0.1"
+conjunto = "mt_texto"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.1
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.415404584487404
+phi = -0.35355326531697556
+dphi = 0.0002102791276608102
+nfev = 4
+passos = [0.1, 0.5, 1.4413720790892741, 1.415404584487404]
+texto_nfev = 4
+confere_texto = true
+texto_local = "p. 303: 8, 4, 6 e 10 avaliações para alpha0 = 1e-3, 1e-1, 10, 1e3"
+[[caso]]
+id = "mt_texto-f1-mu=0.1-eta=0.001-a0=10"
+conjunto = "mt_texto"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.1
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.4140711300746764
+phi = -0.35355338879996234
+dphi = -2.5182515078282266e-05
+nfev = 6
+passos = [10.0, 3.004295807452922, 1.6496062202961277, 1.2697683231807249, 1.4515935584530137, 1.4140711300746764]
+texto_nfev = 6
+confere_texto = true
+texto_local = "p. 303: 8, 4, 6 e 10 avaliações para alpha0 = 1e-3, 1e-1, 10, 1e3"
+[[caso]]
+id = "mt_texto-f1-mu=0.1-eta=0.001-a0=1000"
+conjunto = "mt_texto"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.1
+eta = 0.001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.4142114953917029
+phi = -0.35355339059289614
+dphi = -3.653949408320696e-07
+nfev = 10
+passos = [1000.0, 286.60955420418736, 82.14940021232795, 23.56128105541488, 6.810837200360739, 2.158252447920217, 1.627822167092534, 1.3788842872795242, 1.423055807618823, 1.4142114953917029]
+texto_nfev = 10
+confere_texto = true
+texto_local = "p. 303: 8, 4, 6 e 10 avaliações para alpha0 = 1e-3, 1e-1, 10, 1e3"
+[[caso]]
+id = "mt_texto-f6-mu=0.001-eta=0.1-a0=0.001"
+conjunto = "mt_texto"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.001
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.005
+phi = 0.9991039815254787
+dphi = -0.0281261537829115
+nfev = 2
+passos = [0.001, 0.005]
+texto_nfev = 2
+confere_texto = true
+texto_local = "p. 306: 2, 1, 3 e 4 avaliações para alpha0 = 1e-3, 1e-1, 10, 1e3"
+[[caso]]
+id = "mt_texto-f6-mu=0.001-eta=0.1-a0=0.1"
+conjunto = "mt_texto"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.001
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.1
+phi = 0.9981658983160572
+dphi = -0.008938339049133326
+nfev = 1
+passos = [0.1]
+texto_nfev = 1
+confere_texto = true
+texto_local = "p. 306: 2, 1, 3 e 4 avaliações para alpha0 = 1e-3, 1e-1, 10, 1e3"
+[[caso]]
+id = "mt_texto-f6-mu=0.001-eta=0.1-a0=10"
+conjunto = "mt_texto"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.001
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.5076952642709651
+phi = 0.9945587990790534
+dphi = -0.008746390420137695
+nfev = 3
+passos = [10.0, 1.001454546563174, 0.5076952642709651]
+texto_nfev = 3
+confere_texto = true
+texto_local = "p. 306: 2, 1, 3 e 4 avaliações para alpha0 = 1e-3, 1e-1, 10, 1e3"
+[[caso]]
+id = "mt_texto-f6-mu=0.001-eta=0.1-a0=1000"
+conjunto = "mt_texto"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.001
+eta = 0.1
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.8369774696753841
+phi = 0.9918158353898617
+dphi = -0.007077003484137423
+nfev = 4
+passos = [1000.0, 89.6961611686064, 8.132583947243628, 0.8369774696753841]
+texto_nfev = 4
+confere_texto = true
+texto_local = "p. 306: 2, 1, 3 e 4 avaliações para alpha0 = 1e-3, 1e-1, 10, 1e3"
+[[caso]]
+id = "mt_rhobar_sigmabar-f1-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.365
+phi = -0.35333173708494847
+dphi = -0.009164456576588403
+nfev = 6
+passos = [0.001, 0.005, 0.021, 0.085, 0.341, 1.365]
+[[caso]]
+id = "mt_rhobar_sigmabar-f1-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.4413720790892741
+phi = -0.35348943663407234
+dphi = 0.004664465732422236
+nfev = 3
+passos = [0.1, 0.5, 1.4413720790892741]
+[[caso]]
+id = "mt_rhobar_sigmabar-f1-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 10.0
+phi = -0.09803921568627451
+dphi = 0.009419454056132258
+nfev = 1
+passos = [10.0]
+[[caso]]
+id = "mt_rhobar_sigmabar-f1-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f1"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 111.08000555158412
+phi = -0.009001061267168592
+dphi = 8.100597148865653e-05
+nfev = 3
+passos = [1000.0, 333.2800041546515, 111.08000555158412]
+[[caso]]
+id = "mt_rhobar_sigmabar-f2-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f2"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.5960000000033558
+phi = -2.6214399999999998
+dphi = 6.873079883007449e-11
+nfev = 12
+passos = [0.001, 0.005, 0.021, 0.085, 0.341, 1.365, 4.0, 1.7983684941046372, 1.5785109363286396, 1.5965609920979795, 1.595981207910862, 1.5960000000033558]
+[[caso]]
+id = "mt_rhobar_sigmabar-f2-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f2"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.5960000000049348
+phi = -2.6214399999999998
+dphi = 1.0106049330715905e-10
+nfev = 8
+passos = [0.1, 0.5, 2.1, 1.1322375187701144, 1.6024085266778745, 1.5847382834276726, 1.5959997953704894, 1.5960000000049348]
+[[caso]]
+id = "mt_rhobar_sigmabar-f2-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f2"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.5959999997572036
+phi = -2.6214399999999998
+dphi = -4.97247043540483e-09
+nfev = 8
+passos = [10.0, 2.306989958039605, 0.6872867127876888, 1.5661413536177329, 1.6123738059384736, 1.5950681262488933, 1.5960001387963494, 1.5959999997572036]
+[[caso]]
+id = "mt_rhobar_sigmabar-f2-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f2"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.595999998872531
+phi = -2.6214399999999998
+dphi = -2.3090564127414837e-08
+nfev = 11
+passos = [1000.0, 222.29565484593803, 49.472816490427086, 11.069352144736474, 2.543368556030315, 0.7201153415592904, 1.6296513166653739, 1.351222979788147, 1.5950402760316595, 1.596000625800758, 1.595999998872531]
+[[caso]]
+id = "mt_rhobar_sigmabar-f3-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f3"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9999996797968318
+phi = -0.011160348059556801
+dphi = -5.1440141434894865e-05
+nfev = 12
+passos = [0.001, 0.005, 0.021, 0.085, 0.261251022306403, 0.966255111532015, 3.786271468434463, 1.604425998192695, 1.0843896525734293, 0.9967520447385962, 1.0001340195137303, 0.9999996797968318]
+[[caso]]
+id = "mt_rhobar_sigmabar-f3-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f3"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9999988033548208
+phi = -0.011160347952771401
+dphi = -0.00019223918859756037
+nfev = 12
+passos = [0.1, 0.5, 2.1, 0.651872263766402, 0.9483702063173818, 1.524185103158691, 1.067764735720512, 0.9858519280776707, 0.9998098777134017, 0.9999642774916597, 1.0338645066060859, 0.9999988033548208]
+[[caso]]
+id = "mt_rhobar_sigmabar-f3-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f3"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9999999876178056
+phi = -0.011160348067780136
+dphi = -1.989180292839931e-06
+nfev = 10
+passos = [10.0, 0.020789930743934548, 1.044124914011968, 0.3618865163650353, 0.8824993236032532, 0.9811565020243171, 1.0172331467037945, 0.999404769879857, 1.000275751217961, 0.9999999876178056]
+[[caso]]
+id = "mt_rhobar_sigmabar-f3-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f3"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9999999017146377
+phi = -0.011160348067016518
+dphi = -1.5789390735890753e-05
+nfev = 13
+passos = [1000.0, 4.883371421479075, 0.01594224199905388, 0.5077047302537128, 2.695538075866394, 0.5731707393408647, 1.0730883346406106, 1.0440774439785794, 0.927969946056126, 1.0117927501914992, 0.9984400237894963, 1.0001955402263758, 0.9999999017146377]
+[[caso]]
+id = "mt_rhobar_sigmabar-f4-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f4"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.005
+phi = 0.9990999225536389
+dphi = -0.01939941016184632
+nfev = 2
+passos = [0.001, 0.005]
+[[caso]]
+id = "mt_rhobar_sigmabar-f4-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f4"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.1
+phi = 0.9990060498776128
+dphi = -4.932961265591285e-05
+nfev = 1
+passos = [0.1]
+[[caso]]
+id = "mt_rhobar_sigmabar-f4-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f4"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.3496277016372904
+phi = 0.9990026966817791
+dphi = -2.9053226404673893e-06
+nfev = 3
+passos = [10.0, 0.997893884061115, 0.3496277016372904]
+[[caso]]
+id = "mt_rhobar_sigmabar-f4-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f4"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.8294012431694555
+phi = 0.9990040301408152
+dphi = 1.6436077725168197e-05
+nfev = 4
+passos = [1000.0, 89.4104314416835, 8.080879031316798, 0.8294012431694555]
+[[caso]]
+id = "mt_rhobar_sigmabar-f5-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f5"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.021
+phi = 0.9924956133419196
+dphi = -0.08809137252541455
+nfev = 3
+passos = [0.001, 0.005, 0.021]
+[[caso]]
+id = "mt_rhobar_sigmabar-f5-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f5"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.1
+phi = 0.9914438566070267
+dphi = 0.003993262929596342
+nfev = 1
+passos = [0.1]
+[[caso]]
+id = "mt_rhobar_sigmabar-f5-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f5"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9948211818775826
+phi = 0.999099067486614
+dphi = 0.02685662631541208
+nfev = 2
+passos = [10.0, 0.9948211818775826]
+[[caso]]
+id = "mt_rhobar_sigmabar-f5-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f5"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.8223749381397483
+phi = 0.997474190053234
+dphi = 0.008892341177724306
+nfev = 4
+passos = [1000.0, 89.12122387254462, 8.029114025550726, 0.8223749381397483]
+[[caso]]
+id = "mt_rhobar_sigmabar-f6-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.005
+phi = 0.9991039815254787
+dphi = -0.0281261537829115
+nfev = 2
+passos = [0.001, 0.005]
+[[caso]]
+id = "mt_rhobar_sigmabar-f6-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.1
+phi = 0.9981658983160572
+dphi = -0.008938339049133326
+nfev = 1
+passos = [0.1]
+[[caso]]
+id = "mt_rhobar_sigmabar-f6-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.5076952642709651
+phi = 0.9945587990790534
+dphi = -0.008746390420137695
+nfev = 3
+passos = [10.0, 1.001454546563174, 0.5076952642709651]
+[[caso]]
+id = "mt_rhobar_sigmabar-f6-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mt_rhobar_sigmabar"
+funcao = "f6"
+criterio = "two_sided"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.8369774696753841
+phi = 0.9918158353898617
+dphi = -0.007077003484137423
+nfev = 4
+passos = [1000.0, 89.6961611686064, 8.132583947243628, 0.8369774696753841]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f1-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f1"
+criterio = "lower_only"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.365
+phi = -0.35333173708494847
+dphi = -0.009164456576588403
+nfev = 6
+passos = [0.001, 0.005, 0.021, 0.085, 0.341, 1.365]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f1-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f1"
+criterio = "lower_only"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.4413720790892741
+phi = -0.35348943663407234
+dphi = 0.004664465732422236
+nfev = 3
+passos = [0.1, 0.5, 1.4413720790892741]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f1-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f1"
+criterio = "lower_only"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 10.0
+phi = -0.09803921568627451
+dphi = 0.009419454056132258
+nfev = 1
+passos = [10.0]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f1-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f1"
+criterio = "lower_only"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 111.08000555158412
+phi = -0.009001061267168592
+dphi = 8.100597148865653e-05
+nfev = 3
+passos = [1000.0, 333.2800041546515, 111.08000555158412]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f2-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f2"
+criterio = "lower_only"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.7983684941046372
+phi = -2.0855976491824535
+dphi = 5.924390350246547
+nfev = 8
+passos = [0.001, 0.005, 0.021, 0.085, 0.341, 1.365, 4.0, 1.7983684941046372]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f2-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f2"
+criterio = "lower_only"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.6024085266778745
+phi = -2.621016072243515
+dphi = 0.1328300092565371
+nfev = 5
+passos = [0.1, 0.5, 2.1, 1.1322375187701144, 1.6024085266778745]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f2-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f2"
+criterio = "lower_only"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.6123738059384736
+phi = -2.6186380179972755
+dphi = 0.34573635962964744
+nfev = 5
+passos = [10.0, 2.306989958039605, 0.6872867127876888, 1.5661413536177329, 1.6123738059384736]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f2-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f2"
+criterio = "lower_only"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.6296513166653739
+phi = -2.609348601717553
+dphi = 0.7335845348320049
+nfev = 7
+passos = [1000.0, 222.29565484593803, 49.472816490427086, 11.069352144736474, 2.543368556030315, 0.7201153415592904, 1.6296513166653739]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f3-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f3"
+criterio = "lower_only"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.604425998192695
+phi = 0.5917725904976313
+dphi = 0.38418734386218645
+nfev = 8
+passos = [0.001, 0.005, 0.021, 0.085, 0.261251022306403, 0.966255111532015, 3.786271468434463, 1.604425998192695]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f3-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f3"
+criterio = "lower_only"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.524185103158691
+phi = 0.5117855861731263
+dphi = 1.6348987519174056
+nfev = 6
+passos = [0.1, 0.5, 2.1, 0.651872263766402, 0.9483702063173818, 1.524185103158691]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f3-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f3"
+criterio = "lower_only"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.044124914011968
+phi = 0.058756641379462876
+dphi = 1.4202946223717696
+nfev = 3
+passos = [10.0, 0.020789930743934548, 1.044124914011968]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f3-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f3"
+criterio = "lower_only"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 1.0730883346406106
+phi = 0.07684990675570698
+dphi = 0.03719244800753341
+nfev = 7
+passos = [1000.0, 4.883371421479075, 0.01594224199905388, 0.5077047302537128, 2.695538075866394, 0.5731707393408647, 1.0730883346406106]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f4-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f4"
+criterio = "lower_only"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.005
+phi = 0.9990999225536389
+dphi = -0.01939941016184632
+nfev = 2
+passos = [0.001, 0.005]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f4-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f4"
+criterio = "lower_only"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.1
+phi = 0.9990060498776128
+dphi = -4.932961265591285e-05
+nfev = 1
+passos = [0.1]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f4-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f4"
+criterio = "lower_only"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.997893884061115
+phi = 0.9992261233723965
+dphi = 0.09655806369510744
+nfev = 2
+passos = [10.0, 0.997893884061115]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f4-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f4"
+criterio = "lower_only"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.8294012431694555
+phi = 0.9990040301408152
+dphi = 1.6436077725168197e-05
+nfev = 4
+passos = [1000.0, 89.4104314416835, 8.080879031316798, 0.8294012431694555]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f5-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f5"
+criterio = "lower_only"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.021
+phi = 0.9924956133419196
+dphi = -0.08809137252541455
+nfev = 3
+passos = [0.001, 0.005, 0.021]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f5-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f5"
+criterio = "lower_only"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.1
+phi = 0.9914438566070267
+dphi = 0.003993262929596342
+nfev = 1
+passos = [0.1]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f5-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f5"
+criterio = "lower_only"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.9948211818775826
+phi = 0.999099067486614
+dphi = 0.02685662631541208
+nfev = 2
+passos = [10.0, 0.9948211818775826]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f5-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f5"
+criterio = "lower_only"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.8223749381397483
+phi = 0.997474190053234
+dphi = 0.008892341177724306
+nfev = 4
+passos = [1000.0, 89.12122387254462, 8.029114025550726, 0.8223749381397483]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f6-mu=0.00011-eta=0.09-a0=0.001"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f6"
+criterio = "lower_only"
+alpha0 = 0.001
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.005
+phi = 0.9991039815254787
+dphi = -0.0281261537829115
+nfev = 2
+passos = [0.001, 0.005]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f6-mu=0.00011-eta=0.09-a0=0.1"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f6"
+criterio = "lower_only"
+alpha0 = 0.1
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.1
+phi = 0.9981658983160572
+dphi = -0.008938339049133326
+nfev = 1
+passos = [0.1]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f6-mu=0.00011-eta=0.09-a0=10"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f6"
+criterio = "lower_only"
+alpha0 = 10.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 40.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.5076952642709651
+phi = 0.9945587990790534
+dphi = -0.008746390420137695
+nfev = 3
+passos = [10.0, 1.001454546563174, 0.5076952642709651]
+[[caso]]
+id = "mtm_lower_only_rhobar_sigmabar-f6-mu=0.00011-eta=0.09-a0=1000"
+conjunto = "mtm_lower_only_rhobar_sigmabar"
+funcao = "f6"
+criterio = "lower_only"
+alpha0 = 1000.0
+mu = 0.00011000000000000002
+eta = 0.09000000000000001
+xtol = 1.0e-10
+stpmin = 0.0
+stpmax = 4000.0
+task = "CONVERGENCE"
+status = "convergence"
+passo = 0.8369774696753841
+phi = 0.9918158353898617
+dphi = -0.007077003484137423
+nfev = 4
+passos = [1000.0, 89.6961611686064, 8.132583947243628, 0.8369774696753841]
