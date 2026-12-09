@@ -4,6 +4,7 @@ using MultiObjectiveLineSearches
 include("configuration.jl")
 include("interface.jl")
 include("backtracking.jl")
+include("morethuente.jl")
 include("nonmonotone.jl")
 include("preparation.jl")
 include("protocol.jl")
