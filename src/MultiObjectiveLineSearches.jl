@@ -5,7 +5,7 @@ See [`configure_linesearch`](@ref), [`perform_linesearch!`](@ref) and
 """
 module MultiObjectiveLineSearches
 
-export AbstractLineSearchMethod, BackTracking, InitialStatic
+export AbstractLineSearchMethod, BackTracking, InitialStatic, Wolfe
 export LineSearchResult, configure_linesearch, perform_linesearch!
 
 include("types.jl")
@@ -13,5 +13,6 @@ include("initial_step.jl")
 include("internals/morethuente.jl")
 include("interface.jl")
 include("methods/backtracking.jl")
+include("methods/wolfe.jl")
 
 end

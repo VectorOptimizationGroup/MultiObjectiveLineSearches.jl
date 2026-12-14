@@ -10,4 +10,5 @@ MultiObjectiveLineSearches.configure_linesearch
 MultiObjectiveLineSearches.perform_linesearch!
 MultiObjectiveLineSearches.InitialStatic
 MultiObjectiveLineSearches.LineSearchResult
+MultiObjectiveLineSearches.Wolfe
 ```
