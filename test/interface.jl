@@ -1,7 +1,20 @@
 @testset "Result and independence" begin
-    result = LineSearchResult(true, 0.5f0, :success, nothing, 2, 0, 1, Float32[0.5], Float32[-0.5])
+    result = LineSearchResult(:success, 0.5f0, :success, nothing, 2, 0, 1, 0,
+                              Float32[0.5], Float32[-0.5], nothing)
     @test result.alpha === 0.5f0
-    @test result.nfev == 2 && result.iterations == 1
+    @test result.success && result.status === :success
+    @test result.nfev == 2 && result.iterations == 1 && result.inner_iterations == 0
+    @test result.D_trial === nothing
+    warning = LineSearchResult(:warning, 1.0, :maximum_step, SubString("at bound"), 3, 3, 2, 7,
+                               [1.0], [0.0, 1.0], [-1.0, 0.5])
+    @test !warning.success && warning.status === :warning
+    @test warning.message === "at bound" && warning.inner_iterations == 7
+    @test warning.D_trial == [-1.0, 0.5]
+    failure = LineSearchResult(:failure, 0.0, :step_limit, nothing, 0, 0, 0, 0,
+                               [1.0], [0.0], nothing)
+    @test !failure.success && failure.status === :failure
+    @test_throws ArgumentError LineSearchResult(:ok, 0.0, :success, nothing, 0, 0, 0, 0,
+                                                [1.0], [0.0], nothing)
     @test !ismutabletype(typeof(result))
     @test result.ndev == 0
     @test !hasfield(typeof(result), :njoint)

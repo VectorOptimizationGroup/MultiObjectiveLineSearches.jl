@@ -11,6 +11,12 @@ state; no central dispatcher or common prepared supertype is required.
    maxstep=Inf, method_data...)`: validate new inputs/aliasing and bounds,
    apply the acceptance rule, and return [`LineSearchResult`](@ref).
    Reject unsupported keywords.
+4. Choose the status: `:success` when the acceptance rule holds; `:warning`
+   when the method returns an evaluated step that may violate it (for example,
+   at a step bound), with `x_trial`, `F_trial` and `D_trial` complete at
+   `alpha`; `:failure` otherwise. Pass the derivative buffer as `D_trial`, or
+   `nothing` if the method uses no derivatives; report inner-solver iterations
+   in `inner_iterations`, or `0`.
 
 Follow [Using a line search](@ref) for buffer ownership and history commits.
 Store only what the method needs; BackTracking needs neither derivatives nor history.
@@ -24,9 +30,10 @@ configure_linesearch(spec, evaluate!, x, Fx;
                      derivative! = nothing, value_derivative! = nothing)
 ```
 
-`derivative!(D, y, d)` fills per-objective directional derivatives with the
-objective axes/type; `value_derivative!(F, D, y, d)` fills both values and
-derivatives. Their return/error contract is the same as `evaluate!`.
+`derivative!(D, y, d)` fills the directional derivatives of all objectives,
+with the objective axes/type; `value_derivative!(F, D, y, d)` fills all values
+and derivatives. Callbacks are vector-valued: there is no per-objective
+callback. Their return/error contract is the same as `evaluate!`.
 Keep a separate value evaluator even when a joint callback exists.
 
 Methods requiring derivatives reject preparation if neither capability exists.
@@ -43,7 +50,9 @@ nonsmooth/composite objectives.
 | Both, joint available | joint | `nfev`, `ndev` |
 | Both, no joint | values, then derivatives | each requested counter; stop if values fail or are nonfinite |
 
-Increment counters before calling, including reported failures. A joint call
+Each call evaluates every objective and adds one to its counter, whatever
+the number of objectives. Increment counters before calling, including
+reported failures. A joint call
 adds one to both `nfev` and `ndev`, even if one output is discarded. Reused or
 supplied data do not count again; internal callback work/cache is not tracked.
 The sum is not a count of callback calls or computational cost. Nonfinite output
@@ -114,6 +123,9 @@ julia> all(x -> x == [0.75], (xb, xs, xj, xh)), all(F -> F == [0.0625, 0.0625], 
 
 julia> (rb.nfev, rb.ndev), (rs.nfev, rs.ndev), (rj.nfev, rj.ndev)
 ((1, 0), (1, 2), (2, 2))
+
+julia> rb.D_trial, rj.D_trial, rj.status
+(nothing, [-0.125, -0.125], :success)
 
 julia> history.accepted, history.used
 (2, 3)

@@ -97,9 +97,10 @@ end
     for limit in (0,2)
         r,_,_ = search_case(T,(F,y)->(fill!(F,T(2));nothing); options=BackTracking(max_iters=limit))
         @test !r.success && r.reason === :max_iterations && r.nfev == limit+1
+        @test r.status === :failure
     end
     r,_,_ = search_case(T,(F,y)->(fill!(F,T(NaN));nothing); options=BackTracking(minstep=0.25))
-    @test r.reason === :minimum_step && r.alpha == T(0.25)
+    @test r.reason === :minimum_step && r.alpha == T(0.25) && r.status === :failure
     @test r.nfev == 2 && r.iterations == 2
     # Initial alpha equal to the minimum is still evaluated.
     r,_,_ = search_case(T,DecreasingObjectives(); options=BackTracking(initial_step=InitialStatic(alpha=0.25),minstep=0.25))
@@ -125,6 +126,7 @@ end
     y,F = r.x_trial,r.F_trial
     @test r.success && r.nfev == 1 && r.iterations == 0
     @test r.ndev == 0
+    @test r.status === :success && r.inner_iterations == 0 && r.D_trial === nothing
     @test y == T[1] && F == T[-1,-1]
     @test (x,d,Fx,slopes)==original
     snapshot=copy(F)
@@ -134,6 +136,7 @@ end
     fail[] = true
     r2=perform_linesearch!(search,x,d,Fx;slopes,factor=-one(T))
     @test !r2.success && (x,d,Fx,slopes)==accepted
+    @test r2.status === :failure && r2.reason === :evaluation_failure && r2.D_trial === nothing
     @test snapshot == T[-1,-1] && r.alpha == one(T)
     @test r2.x_trial === y && r2.F_trial === F && all(isnan, r.F_trial)
     fail[] = false

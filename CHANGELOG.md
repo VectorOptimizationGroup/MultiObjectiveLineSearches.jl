@@ -10,6 +10,19 @@ and releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking:** `LineSearchResult` has the positional constructor
+  `LineSearchResult(status, alpha, reason, message, nfev, ndev, iterations,
+  inner_iterations, x_trial, F_trial, D_trial)`; `success` is derived from
+  `status`. Code that only reads fields is unaffected.
+- `LineSearchResult` adds `status` (`:success`, `:warning` or `:failure`),
+  `inner_iterations` and `D_trial` (directional derivatives at `alpha`, or
+  `nothing`). On `:warning` the step and buffers are complete at `alpha` and
+  the consumer decides. `BackTracking` returns `:success` or `:failure`,
+  `inner_iterations = 0` and `D_trial = nothing`, with unchanged steps and
+  counters.
+- `nfev`/`ndev` count calls to vector callbacks (one call evaluates every
+  objective).
+
 - **Breaking:** prepare with `configure_linesearch(spec, evaluate!, x, Fx)`;
   execute with `perform_linesearch!(search, x, d, Fx; slopes, factor, maxstep)`.
   Evaluators and work buffers now belong to the prepared method; old signatures

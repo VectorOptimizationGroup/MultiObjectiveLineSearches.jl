@@ -186,8 +186,9 @@ end
     if search.options.verbose == 1
         @info "BackTracking finished" reason alpha nfev iterations
     end
-    return LineSearchResult(reason === :success, alpha, reason, message,
-                            nfev, 0, iterations, search.x_trial, search.F_trial)
+    status = reason === :success ? :success : :failure
+    return LineSearchResult(status, alpha, reason, message, nfev, 0, iterations, 0,
+                            search.x_trial, search.F_trial, nothing)
 end
 
 """

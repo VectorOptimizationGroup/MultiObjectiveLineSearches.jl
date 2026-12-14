@@ -62,10 +62,26 @@ reductions and termination reasons.
 
 ## Results and failure
 
+`result.status` is `:success`, `:warning` or `:failure`, and `result.success`
+is `result.status === :success`. `result.reason` names the cause.
+
+| Status | Step | `x_trial`, `F_trial`, `D_trial` |
+| --- | --- | --- |
+| `:success` | accepted | complete at `alpha` |
+| `:warning` | evaluated; the condition may not hold, the consumer decides | complete at `alpha` |
+| `:failure` | diagnostic only | scratch |
+
+`D_trial` holds directional derivatives for methods that use them and is
+`nothing` otherwise. BackTracking never warns, returns `D_trial === nothing`
+and `inner_iterations == 0`.
+
 On success, advance the consumer using `result.x_trial` and `result.F_trial`.
 These arrays borrow reusable buffers: copy them before the next call, and never
 use them as inputs or modify them through a retained result. Scalar diagnostics
 remain valid; retained arrays are not snapshots.
+
+`nfev` and `ndev` count calls to the vector callbacks: one value evaluation
+fills all objectives and counts one.
 
 ```jldoctest usage
 julia> using MultiObjectiveLineSearches
@@ -90,11 +106,14 @@ julia> if result.success
 julia> x, Fx
 ([1.0], [0.0, 1.0])
 
+julia> result.status, result.D_trial, result.inner_iterations
+(:success, nothing, 0)
+
 julia> bounded = perform_linesearch!(search, x, d, Fx;
                                    slopes, factor=-6.0, maxstep=0);
 
-julia> bounded.success, bounded.reason, bounded.alpha, bounded.nfev
-(false, :step_limit, 0.0, 0)
+julia> bounded.status, bounded.reason, bounded.alpha, bounded.nfev
+(:failure, :step_limit, 0.0, 0)
 ```
 
 Failure leaves the consumer's accepted state unchanged. Result arrays are

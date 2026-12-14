@@ -146,8 +146,12 @@ function status(message)
     return String(message)
 end
 
+trial_derivatives(s::DerivativeState) = s.D_trial
+trial_derivatives(::HistoryState) = nothing
+
 finish(s,alpha,reason,nf,nd,it; message=nothing) =
-    LineSearchResult(reason===:success,alpha,reason,message,nf,nd,it,s.x_trial,s.F_trial)
+    LineSearchResult(reason===:success ? :success : :failure,alpha,reason,message,
+                     nf,nd,it,0,s.x_trial,s.F_trial,trial_derivatives(s))
 
 function perform_linesearch!(s::DerivativeState,x::AbstractVector,d::AbstractVector,
                              Fx::AbstractVector; maxstep=Inf)

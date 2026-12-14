@@ -86,6 +86,7 @@ end
         r=perform_linesearch!(search,x,d,Fx)
         expected=mode===:separate ? (1,2) : mode===:joint ? (2,2) : (1,2)
         @test r.success && counts(r)==expected
+        @test r.status===:success && r.D_trial===search.D_trial && r.inner_iterations==0
         @test r.nfev==cb.calls[:values]+cb.calls[:joint]
         @test r.ndev==cb.calls[:derivative]+cb.calls[:joint]
         expected_events=mode===:separate ? [:derivative,:values,:derivative] :
