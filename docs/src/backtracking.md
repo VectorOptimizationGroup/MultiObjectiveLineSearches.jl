@@ -135,6 +135,21 @@ small ``\alpha>0`` when ``F`` is continuously differentiable,
 `BackTracking` checks only this decrease condition, not the curvature
 conditions (7b) or (8b).
 
+The figure, adapted from Figure 1.1 of Souza [S2023](@cite), shows the
+condition for ``m=2`` and ``c_1=0.15``. The two dashed lines have the same
+slope ``c_1\mathcal{D}(x,d(x))``, where
+``\mathcal{D}(x,d(x))=\max_i\phi_i'(0)`` is the slope of the objective that
+decreases least at ``\alpha=0`` (here ``\phi_1``, in blue); ``\phi_2`` decreases
+faster but gets the same line slope. A step is accepted when both curves lie below their
+lines; in the figure this is the interval marked in red, bounded by the first
+crossing on ``\phi_1``.
+
+```@raw html
+<figure style="margin: 1.5em auto; max-width: 620px;">
+  <img src="../assets/armijo.svg" alt="Two objectives along a direction, their sufficient decrease lines with common slope c1 times D(x,d), and the steps that satisfy the condition for both" style="width: 100%;">
+</figure>
+```
+
 ### Composite objectives
 
 Assunção, Ferreira and Prudente [AFP2025](@cite) consider objectives

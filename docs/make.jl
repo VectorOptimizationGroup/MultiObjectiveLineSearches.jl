@@ -2,6 +2,9 @@ using Documenter
 using DocumenterCitations
 using MultiObjectiveLineSearches
 
+include(joinpath(@__DIR__, "figures.jl"))
+write_linesearch_figures(joinpath(@__DIR__, "src", "assets"))
+
 bib = CitationBibliography(
     joinpath(@__DIR__, "src", "refs.bib");
     style = :numeric,

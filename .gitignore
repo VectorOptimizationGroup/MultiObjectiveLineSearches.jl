@@ -2,3 +2,5 @@
 /test/Manifest.toml
 /docs/build/
 /docs/Manifest.toml
+/docs/src/assets/armijo.svg
+/docs/src/assets/wolfe.svg

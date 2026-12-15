@@ -1,8 +1,8 @@
 # [Wolfe](@id wolfe)
 
 `Wolfe` searches along a descent direction for a step size that satisfies the
-multiobjective Wolfe conditions, with the algorithm of Lucambio Pérez and
-Prudente [LPP2019](@cite): an outer loop over the objectives and an inner
+multiobjective Wolfe conditions, with the algorithm of
+[Lucambio Pérez](https://orcid.org/0000-0001-8755-285X) and [Prudente](https://orcid.org/0000-0003-1098-4317) [LPP2019](@cite): an outer loop over the objectives and an inner
 Moré–Thuente search on one objective at a time. It offers the strong
 conditions of that algorithm (default) and the standard conditions.
 
@@ -101,6 +101,20 @@ Souza [PS2022](@cite), Algorithm 1, equations (13) and (14), and of Prudente and
 Souza [PS2024](@cite), Algorithm 1, equations (17) and (18). The standard
 condition accepts steps where some derivative is large and positive, which the
 strong condition rejects.
+
+The figure, adapted from Figure 1.2 of Souza [S2023](@cite), shows both
+variants for ``m=2``, ``c_1=0.15`` and ``c_2=0.5``. The curvature conditions
+involve only ``\max_i\phi_i'(\alpha)``, drawn in the third panel, so the set
+of acceptable steps is common to the objectives: the sufficient decrease
+interval (red), with the steps where the maximum lies above
+``c_2\mathcal{D}(x,d(x))`` (standard, green) or between
+``c_2\mathcal{D}(x,d(x))`` and ``-c_2\mathcal{D}(x,d(x))`` (strong, blue).
+
+```@raw html
+<figure style="margin: 1.5em auto; max-width: 620px;">
+  <img src="../assets/wolfe.svg" alt="Two objectives along a direction, the maximum of their derivatives, and the steps that satisfy the standard and strong Wolfe conditions" style="width: 100%;">
+</figure>
+```
 
 The coefficients have different names in the sources:
 
@@ -276,7 +290,7 @@ if the consumer needs the derivatives) before the next call; see
 ## Credits
 
 **Multiobjective Wolfe line search.** Julia reimplementation of the algorithm of
-L. R. Lucambio Pérez and L. F. Prudente, *A Wolfe line search algorithm for
+[L. R. Lucambio Pérez](https://orcid.org/0000-0001-8755-285X) and [L. F. Prudente](https://orcid.org/0000-0003-1098-4317), *A Wolfe line search algorithm for
 vector optimization*, ACM Trans. Math. Softw. 45(4), Article 37, 2019
 [LPP2019](@cite), for the vector Wolfe conditions of L. R. Lucambio Pérez and
 L. F. Prudente, *Nonlinear conjugate gradient methods for vector optimization*,
