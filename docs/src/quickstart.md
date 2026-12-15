@@ -41,4 +41,5 @@ julia> x, Fx
 Reuse `search` with new iteration data. Copy accepted results before the next
 call: their arrays borrow reusable buffers. On failure, keep the previous state.
 See [Using a line search](@ref) for the full contract and
-[BackTracking](@ref backtracking) for the mathematical explanation.
+[BackTracking](@ref backtracking) for the mathematical explanation. For a step
+that satisfies the Wolfe conditions, see [Wolfe](@ref wolfe).

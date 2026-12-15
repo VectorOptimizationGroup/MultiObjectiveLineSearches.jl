@@ -35,6 +35,16 @@ and releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `Wolfe`: the multiobjective Wolfe line search of Lucambio Pérez and Prudente
+  (ACM TOMS, 2019), with the strong (default) or the standard Wolfe conditions
+  and an inner Moré–Thuente search reimplemented from the 1994 paper. Requires
+  `derivative!` or `value_derivative!` at preparation and `slopes` at each call
+  (optional `alpha0` and `maxstep`); returns the values and directional
+  derivatives at the step, outer and inner iteration counts, and warnings
+  (`:maximum_step`, `:minimum_step`, `:rounding_errors`, `:interval_tolerance`,
+  `:max_iterations`, `:max_inner_iterations`) with complete buffers.
+- Documentation page for `Wolfe` with the conditions, the algorithm, credits and
+  implementation notes on the differences from the authors' Fortran code.
 - `BackTracking`: backtracking for an Armijo-type sufficient decrease
   condition in every objective, with safeguarded quadratic interpolation and
   configurable `c_1`, `tau_1`, `tau_2`, step limits and reduction budget.

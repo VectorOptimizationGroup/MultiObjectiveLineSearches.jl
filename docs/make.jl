@@ -28,6 +28,7 @@ makedocs(
         ],
         "Line Searches" => [
             "BackTracking" => "backtracking.md",
+            "Wolfe" => "wolfe.md",
         ],
         "API Reference" => "api.md",
         "References" => "references.md",

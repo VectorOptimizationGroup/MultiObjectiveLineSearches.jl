@@ -37,9 +37,15 @@ BackTracking requires these iteration inputs:
 New data are validated each call; fixed options and buffers are reused.
 Inputs may alias each other but must not alias prepared outputs, including
 through views. Invalid axes raise `DimensionMismatch`; invalid types, values
-or aliasing raise `ArgumentError`. The search trusts `Fx` and the mathematical
+or aliasing raise `ArgumentError`. BackTracking trusts `Fx` and the mathematical
 meaning of `slopes`/`factor`/`reference`; it computes no derivatives and keeps
 no history between calls.
+
+Wolfe takes `x`, `d` and `Fx` as above, `slopes` with the directional
+derivatives at `x` (finite, with a negative maximum), and the optional
+`maxstep` and `alpha0`; it has no `factor` or `reference`. It needs a derivative
+callback at preparation and keeps no history between calls; see
+[Wolfe](@ref wolfe).
 
 ## Evaluator
 
@@ -48,7 +54,7 @@ captured inputs. Return `nothing` on completion or an `AbstractString` on
 failure; other returns raise `ArgumentError`, and exceptions propagate.
 
 Nonfinite values returned with `nothing` cause BackTracking to reject and halve
-the step if limits allow. Trial-point overflow can reach the evaluator: restrict
+the step if limits allow, and Wolfe to fail with `:nonfinite_evaluation`. Trial-point overflow can reach the evaluator: restrict
 the domain or report failure if the evaluator requires finite points.
 
 ## Step limit
@@ -57,7 +63,7 @@ The per-call `maxstep` is converted without rounding above the requested bound.
 Zero is valid; negative, NaN or non-real bounds raise `ArgumentError`.
 BackTracking starts at the smaller of its initial step and this bound.
 A bound below `minstep` returns `:step_limit` without evaluation; equality
-permits the initial trial. See [Trial sequence and stopping](@ref) for subsequent
+permits the initial trial. Wolfe also returns `:step_limit` for a zero bound. See [Trial sequence and stopping](@ref) for subsequent
 reductions and termination reasons.
 
 ## Results and failure
@@ -73,7 +79,8 @@ is `result.status === :success`. `result.reason` names the cause.
 
 `D_trial` holds directional derivatives for methods that use them and is
 `nothing` otherwise. BackTracking never warns, returns `D_trial === nothing`
-and `inner_iterations == 0`.
+and `inner_iterations == 0`. Wolfe returns the derivatives in `D_trial` and
+warns in the cases listed in [Termination](@ref).
 
 On success, advance the consumer using `result.x_trial` and `result.F_trial`.
 These arrays borrow reusable buffers: copy them before the next call, and never

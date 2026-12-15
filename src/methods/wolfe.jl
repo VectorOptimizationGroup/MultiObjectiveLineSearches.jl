@@ -3,25 +3,27 @@
           minstep=0.0, maxstep=1e10, max_iters=100, max_inner_iters=100,
           xtol=1e-20, verbose=0)
 
-Multiobjective Wolfe line search of Lucambio Pérez and Prudente (2019) for the
-Pareto order: an outer loop over the objectives with an inner Moré–Thuente
-search on one objective at a time.
+Multiobjective Wolfe line search of Lucambio Pérez and Prudente (ACM TOMS, 2019)
+for the Pareto order: an outer loop over the objectives with an inner
+Moré–Thuente search on one objective at a time.
 
-`condition = :strong` seeks, with `Θ = maximum(slopes) < 0`,
+`condition = :strong` seeks, with `𝒟 = maximum(slopes) < 0`,
 
-- sufficient decrease `F_i(x + αd) ≤ F_i(x) + c_1 α Θ` for every `i`, and
-- `|max_i φ'_i(α)| ≤ -c_2 Θ`, where `φ'_i(α)` is the directional derivative
+- sufficient decrease `F_i(x + αd) ≤ F_i(x) + c_1 α 𝒟` for every `i`, and
+- `|max_i φ'_i(α)| ≤ -c_2 𝒟`, where `φ'_i(α)` is the directional derivative
   of objective `i` at `x + αd`;
 
 `condition = :standard` replaces the second condition by
-`max_i φ'_i(α) ≥ c_2 Θ`. `max_iters` bounds outer iterations and
+`max_i φ'_i(α) ≥ c_2 𝒟`. `max_iters` bounds outer iterations and
 `max_inner_iters` the inner iterations of each outer iteration; `xtol` is the
 relative interval tolerance of the inner search. `verbose=1` logs the final
 diagnostic.
 
 Prepare with [`configure_linesearch`](@ref), supplying `derivative!` or
 `value_derivative!`, and pass `slopes` (the directional derivatives at `x`) to
-each execution; `alpha0` is optional per call.
+each execution; `alpha0` is optional per call. `nfev` and `ndev` count calls to
+the vector callbacks. The [Wolfe](@ref wolfe) page gives the algorithm, the
+credits and the implementation notes.
 """
 struct Wolfe{I<:InitialStatic,C<:Real,S<:Real,L<:Real,U<:Real,X<:Real} <: AbstractLineSearchMethod
     condition::Symbol
@@ -247,7 +249,7 @@ const _WOLFE_WARNINGS = (
 
 Run the multiobjective Wolfe search from `x` along `d`. `slopes` holds the
 directional derivatives of the objectives at `x` (finite, with negative
-maximum `Θ`). `alpha0` replaces the configured initial step for this call and
+maximum `𝒟`). `alpha0` replaces the configured initial step for this call and
 must lie in `[minstep, maxstep]` and be positive. The effective maximum step is
 the smaller of the configured `maxstep` and the call's `maxstep`; a call bound
 below `minstep`, or zero, returns `:step_limit` without evaluation.
@@ -256,7 +258,8 @@ Returns `:success` when the condition holds; warnings (`:maximum_step`,
 `:minimum_step`, `:rounding_errors`, `:interval_tolerance`, `:max_iterations`,
 `:max_inner_iterations`) return the last evaluated step with complete buffers;
 failures are `:evaluation_failure`, `:nonfinite_evaluation` and `:step_limit`.
-See [`Wolfe`](@ref) for the conditions.
+`iterations` counts outer iterations and `inner_iterations` the inner iterations.
+See [`Wolfe`](@ref) for the conditions and [Termination](@ref) for the reasons.
 """
 function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::AbstractVector,
                              Fx::AbstractVector; slopes, maxstep=Inf, alpha0=nothing) where {T}

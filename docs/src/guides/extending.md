@@ -36,7 +36,8 @@ and derivatives. Callbacks are vector-valued: there is no per-objective
 callback. Their return/error contract is the same as `evaluate!`.
 Keep a separate value evaluator even when a joint callback exists.
 
-Methods requiring derivatives reject preparation if neither capability exists.
+Methods requiring derivatives, such as [`Wolfe`](@ref), reject preparation if
+neither capability exists.
 Check applicability again if new direction containers can affect it.
 BackTracking ignores the optional callbacks. Each new method must specify its
 acceptance rule; derivative support alone does not establish suitability for
@@ -63,8 +64,9 @@ follows the method's acceptance/failure rule.
 The checkout's `test/protocol_fixtures.jl` contains two test-only examples:
 `DerivativeProbe` accepts finite values no greater than the base and nonpositive
 finite directional derivatives; `HistoryProbe` accepts finite values no greater
-than their componentwise history maximum. They illustrate the protocol, not
-production Wolfe or nonmonotone algorithms.
+than their componentwise history maximum. They illustrate the protocol and are
+not line searches for use: see [Wolfe](@ref wolfe) and the nonmonotone
+`reference` of [BackTracking](@ref nonmonotone-reference).
 
 ```jldoctest extensions
 julia> using MultiObjectiveLineSearches

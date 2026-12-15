@@ -6,7 +6,11 @@
 
 Multiobjective line searches with reusable preparation and in-place execution.
 `BackTracking` implements an Armijo-type decrease condition with safeguarded
-quadratic interpolation. Requires Julia 1.11 or later; no runtime dependencies.
+quadratic interpolation. `Wolfe` implements the multiobjective Wolfe line search
+of Lucambio Pérez and Prudente (ACM TOMS, 2019), with the strong or the standard
+Wolfe conditions and an inner Moré–Thuente search; its documentation page gives
+the credits and the differences from the authors' Fortran code. Requires Julia
+1.11 or later; no runtime dependencies.
 
 ## Installation
 

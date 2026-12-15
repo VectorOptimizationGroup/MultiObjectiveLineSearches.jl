@@ -1,7 +1,7 @@
 """
 Multiobjective line searches with reusable preparation and in-place execution.
-See [`configure_linesearch`](@ref), [`perform_linesearch!`](@ref) and
-[`BackTracking`](@ref).
+See [`configure_linesearch`](@ref), [`perform_linesearch!`](@ref),
+[`BackTracking`](@ref) and [`Wolfe`](@ref).
 """
 module MultiObjectiveLineSearches
 

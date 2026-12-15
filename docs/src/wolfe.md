@@ -1,0 +1,373 @@
+# [Wolfe](@id wolfe)
+
+`Wolfe` searches along a descent direction for a step size that satisfies the
+multiobjective Wolfe conditions, with the algorithm of Lucambio Pérez and
+Prudente [LPP2019](@cite): an outer loop over the objectives and an inner
+Moré–Thuente search on one objective at a time. It offers the strong
+conditions of that algorithm (default) and the standard conditions.
+
+## Overview
+
+Let ``F=(F_1,\ldots,F_m):\mathbb{R}^n\to\mathbb{R}^m`` be continuously
+differentiable, let ``x`` be the current point and let ``d(x)`` be a search
+direction at ``x``. Along ``d(x)``, write
+
+```math
+\phi_i(\alpha)=F_i(x+\alpha d(x)),\qquad
+\phi_i'(\alpha)=\nabla F_i(x+\alpha d(x))^\mathsf{T}d(x),\qquad i=1,\ldots,m,
+```
+
+and
+
+```math
+\mathcal{D}(x,d(x))=\max_{1\leq i\leq m}\phi_i'(0),
+```
+
+the generalized directional derivative of [BackTracking](@ref armijo-condition).
+The caller passes the slopes ``\phi_i'(0)`` (`slopes`); the direction must be a
+descent direction, ``\mathcal{D}(x,d(x))<0``. During the search, `Wolfe`
+evaluates the values ``\phi_i(\alpha)`` and the directional derivatives
+``\phi_i'(\alpha)`` of every objective at the trial steps through the callbacks
+given at preparation: `value_derivative!`, or `evaluate!` and `derivative!`
+(see [Extending the protocol](@ref)).
+
+| Option | Default | Meaning |
+|:---|:---|:---|
+| `condition` | `:strong` | `:strong` or `:standard` Wolfe conditions |
+| `c_1` | `1e-4` | Sufficient decrease coefficient |
+| `c_2` | `0.1` | Curvature coefficient |
+| `initial_step` | `InitialStatic(alpha=1.0)` | First trial step of each search |
+| `minstep` | `0.0` | Lower bound of the inner search interval |
+| `maxstep` | `1e10` | Maximum step ``\alpha_{\max}`` |
+| `max_iters` | `100` | Maximum number of outer iterations |
+| `max_inner_iters` | `100` | Maximum number of inner iterations in each outer iteration |
+| `xtol` | `1e-20` | Relative interval tolerance of the inner search |
+| `verbose` | `0` | `1` logs the final diagnostic with `@info` |
+
+[`configure_linesearch`](@ref) converts the options to the element type `T` and
+checks that ``0<c_1<c_2<1``, that `minstep`, `maxstep` and the initial step are
+finite with `0 <= minstep < maxstep` and `minstep <= initial_step.alpha <= maxstep`,
+that the initial step is positive, that `xtol` is finite and nonnegative, and
+that `max_iters` and `max_inner_iters` are nonnegative. Preparation without
+`derivative!` or `value_derivative!` raises `ArgumentError`.
+
+Each execution takes
+
+```julia
+perform_linesearch!(search, x, d, Fx; slopes, maxstep=Inf, alpha0=nothing)
+```
+
+`slopes` must be finite with a negative maximum, otherwise `ArgumentError` is
+raised. `alpha0` replaces the initial step for one execution and must be
+positive and in `[minstep, maxstep]` after conversion. The search uses
+``\alpha_{\max}`` equal to the smaller of the option `maxstep` and the per-call
+`maxstep`; a per-call bound that is zero or below `minstep` returns
+`:step_limit` without evaluation. The initial trial is the smaller of the
+initial step and ``\alpha_{\max}``. There is no `factor` or `reference`
+keyword.
+
+## [Wolfe conditions](@id wolfe-conditions)
+
+Lucambio Pérez and Prudente [LPP2018](@cite), Definition 3.1, extend the
+standard and strong Wolfe conditions to vector optimization. In
+[LPP2019](@cite), Algorithm 1 seeks a step ``\alpha>0`` that satisfies their
+conditions (9), which with `condition = :strong` read
+
+```math
+\begin{aligned}
+\phi_i(\alpha)&\leq\phi_i(0)+c_1\alpha\mathcal{D}(x,d(x)),
+\qquad i=1,\ldots,m,\\
+\Bigl|\max_{1\leq i\leq m}\phi_i'(\alpha)\Bigr|
+&\leq-c_2\mathcal{D}(x,d(x)).
+\end{aligned}
+```
+
+They note that any step satisfying (9) satisfies the strong Wolfe conditions
+of [LPP2018](@cite) (page 37:4), and that a step satisfying the strong
+conditions satisfies the standard ones (page 37:3). The formulation of
+[LPP2019](@cite) is for a cone with finitely many generators; `Wolfe` handles
+the multiobjective case, where ``\phi_i`` is the ``i``-th objective along the
+direction.
+
+With `condition = :standard`, the curvature condition is replaced by
+
+```math
+\max_{1\leq i\leq m}\phi_i'(\alpha)\geq c_2\mathcal{D}(x,d(x)),
+```
+
+the standard Wolfe conditions used in the BFGS methods of Souza
+[S2023](@cite), Section 1.3, equations (1-12) and (1-13), of Prudente and
+Souza [PS2022](@cite), Algorithm 1, equations (13) and (14), and of Prudente and
+Souza [PS2024](@cite), Algorithm 1, equations (17) and (18). The standard
+condition accepts steps where some derivative is large and positive, which the
+strong condition rejects.
+
+The coefficients have different names in the sources:
+
+| This package | [LPP2019](@cite), [PS2024](@cite) | [S2023](@cite), [PS2022](@cite) | LSVecOpt | [MT1994](@cite) |
+|:---|:---|:---|:---|:---|
+| `c_1` | ``\rho`` | ``c_1`` | `ftol` | ``\mu`` |
+| `c_2` | ``\sigma`` | ``c_2`` | `gtol` | ``\eta`` |
+
+## [Algorithm](@id wolfe-algorithm)
+
+Algorithm 1 of [LPP2019](@cite) takes ``0<c_1<\bar c_1<\bar c_2<c_2<1``,
+``\delta>1`` and ``\alpha_{\max}>0``, and starts at
+``\alpha_0\in(0,\alpha_{\max})`` with `brackt` false. At iteration ``k``:
+
+1. Stop with convergence if ``\alpha_k`` satisfies conditions (9). Stop with a
+   warning if ``\alpha_k=\alpha_{\max}``, the sufficient decrease holds at
+   ``\alpha_{\max}`` and ``\phi_i'(\alpha_{\max})<c_2\mathcal{D}(x,d(x))`` for
+   all ``i``, their conditions (10).
+2. If some ``i`` violates the sufficient decrease or has
+   ``\phi_i'(\alpha_k)>-c_2\mathcal{D}(x,d(x))``, their condition (11), set
+   `brackt` true and ``\alpha_{\max}=\alpha_k``, and compute with an inner
+   solver a step ``\alpha_{k+1}\in(0,\alpha_{\max})`` that satisfies, for an
+   index ``i_k`` with (11),
+
+   ```math
+   \phi_{i_k}(\alpha_{k+1})\leq\phi_{i_k}(0)+\bar c_1\alpha_{k+1}\mathcal{D}(x,d(x)),
+   \qquad
+   |\phi_{i_k}'(\alpha_{k+1})|\leq-\bar c_2\mathcal{D}(x,d(x)),
+   ```
+
+   their conditions (12).
+3. If `brackt` is false, choose
+   ``\alpha_{k+1}\in[\min\{\delta\alpha_k,\alpha_{\max}\},\alpha_{\max}]``.
+
+Their Theorem 2 shows that, if the inner solver terminates finitely, Algorithm 1
+terminates in a finite number of outer iterations.
+
+`Wolfe` follows Section 4 of [LPP2019](@cite):
+
+- The inner coefficients are
+  ``\bar c_1=\min\{1.1c_1,\,0.75c_1+0.25c_2\}`` and
+  ``\bar c_2=\max\{0.9c_2,\,0.25c_1+0.75c_2\}`` (``\bar\rho`` and ``\bar\sigma``
+  in their Section 4.1).
+- The inner solver is the algorithm of Moré and Thuente [MT1994](@cite)
+  applied to ``\phi_{i_k}``, with ``\mathcal{D}(x,d(x))`` in place of
+  ``\phi_{i_k}'(0)`` (their Section 4.2, equation (32)), on the interval
+  from `minstep` to ``\alpha_{\max}``.
+- In the bracketing phase (Step 3), the inner solver is run on
+  ``\phi_{\hat\imath}``, with ``\hat\imath`` the index of the smallest slope,
+  starting at ``\alpha_k``, and its extrapolation gives ``\alpha_{k+1}`` (their
+  Section 4.3). An outer iteration in this phase ends after one inner step
+  unless the inner solver brackets a step.
+
+The inner solver keeps an interval with the safeguarded cubic, quadratic and
+secant steps of [MT1994](@cite), Sections 2 to 4, with the extrapolation
+factors 1.1 and 4 of their equation (2.2) and a bisection when the interval
+does not shrink by the factor 0.66 in two trials. It is restarted at every
+outer iteration.
+With `condition = :strong`, it stops when both conditions (12) hold. With
+`condition = :standard`, the bound on the derivative is one-sided,
+``\phi_{i_k}'(\alpha)\geq\bar c_2\mathcal{D}(x,d(x))``.
+
+## Termination
+
+The result `status` is `:success`, `:warning` or `:failure`; see
+[Using a line search](@ref). On `:warning`, `alpha` is the last evaluated step,
+`x_trial`, `F_trial` and `D_trial` are complete at `alpha`, and the sufficient
+decrease may fail except at `:maximum_step`; the consumer decides whether to
+accept the step.
+
+| `reason` | `status` | Meaning |
+|:---|:---|:---|
+| `:success` | `:success` | The conditions of [Wolfe conditions](@ref wolfe-conditions) hold (Step 1, convergence) |
+| `:maximum_step` | `:warning` | ``\alpha=\alpha_{\max}`` without bracketing; the sufficient decrease holds and the curvature condition does not (Step 1, conditions (10)) |
+| `:minimum_step` | `:warning` | The inner search stopped at `minstep` |
+| `:rounding_errors` | `:warning` | Rounding errors prevent progress in the inner search |
+| `:interval_tolerance` | `:warning` | The inner interval is below `xtol` relative to its upper end |
+| `:max_iterations` | `:warning` | `max_iters` outer iterations made |
+| `:max_inner_iterations` | `:warning` | `max_inner_iters` inner iterations made in one outer iteration |
+| `:evaluation_failure` | `:failure` | A callback returned an error message |
+| `:nonfinite_evaluation` | `:failure` | A value or directional derivative is `NaN` or infinite |
+| `:step_limit` | `:failure` | The per-call `maxstep` is zero or below `minstep`; nothing is evaluated |
+
+## Counters
+
+`nfev` and `ndev` count calls to the vector callbacks: each call evaluates every
+objective and adds one. Each trial step is evaluated once, values and
+directional derivatives together, and the outer test reuses the values computed
+for the inner solver at the same step, so `nfev == ndev`. `iterations` counts
+outer iterations and `inner_iterations` the inner iterations of all outer
+iterations (the columns outiter and initer of Table 1 of [LPP2019](@cite)).
+
+In Table 1 of [LPP2019](@cite), nfev and ngev are the numbers of evaluations of
+the functions and of the derivatives, and the authors' code counts each
+objective separately. The counters of `Wolfe` therefore differ from that table:
+for Problem 1 below, Table 1 reports nfev 21 and ngev 19, and `Wolfe` reports
+`nfev = ndev = 16`.
+
+## Usage
+
+Problem 1 of [LPP2019](@cite), Section 5, combines the functions (36) and (37),
+
+```math
+F_1(t)=-\frac{t}{t^2+\beta_1},\qquad
+F_2(t)=(t+\beta_2)^5-2(t+\beta_2)^4,
+```
+
+with ``\beta_1=0.16`` and ``\beta_2=0.004``, at the point ``x=0`` with
+direction ``d(x)=1``, so ``\phi_i=F_i``. Then
+``\phi_1'(0)=-1/\beta_1=-6.25`` and
+``\phi_2'(0)=(5\beta_2-8)\beta_2^3\approx-5.1\cdot10^{-7}``, so
+``\mathcal{D}(x,d(x))=\phi_2'(0)``. With ``\alpha_0=3`` and the defaults
+``c_1=10^{-4}`` and ``c_2=0.1``, Table 1 reports the step 0.4 after two outer
+iterations and 17 inner iterations.
+
+```jldoctest wolfe_usage
+julia> using MultiObjectiveLineSearches
+
+julia> function objectives!(F, y)
+           t = y[1]
+           F[1] = -t / (t^2 + 0.16)
+           F[2] = (t + 0.004)^5 - 2 * (t + 0.004)^4
+           return nothing
+       end;
+
+julia> function directional!(D, y, d)
+           t = y[1]
+           D[1] = (t^2 - 0.16) / (t^2 + 0.16)^2 * d[1]
+           D[2] = (5 * (t + 0.004)^4 - 8 * (t + 0.004)^3) * d[1]
+           return nothing
+       end;
+
+julia> x = [0.0]; d = [1.0]; Fx = zeros(2); slopes = zeros(2);
+
+julia> objectives!(Fx, x); directional!(slopes, x, d);
+
+julia> search = configure_linesearch(Wolfe(), objectives!, x, Fx; derivative! = directional!);
+
+julia> result = perform_linesearch!(search, x, d, Fx; slopes, alpha0 = 3.0);
+
+julia> (result.status, isapprox(result.alpha, 0.4; rtol = 1e-6))
+(:success, true)
+
+julia> (result.iterations, result.inner_iterations, result.nfev, result.ndev)
+(2, 17, 16, 16)
+
+julia> abs(maximum(result.D_trial)) <= -0.1 * maximum(slopes)
+true
+```
+
+The standard conditions accept a longer step at which ``\phi_2'`` is large and
+positive:
+
+```jldoctest wolfe_usage
+julia> standard = configure_linesearch(Wolfe(condition = :standard), objectives!, x, Fx;
+                                       derivative! = directional!);
+
+julia> result = perform_linesearch!(standard, x, d, Fx; slopes, alpha0 = 3.0);
+
+julia> (result.status, round(result.alpha; digits = 4), result.iterations)
+(:success, 1.8997, 1)
+
+julia> round.(result.D_trial; digits = 2)
+2-element Vector{Float64}:
+  0.24
+ 10.47
+```
+
+On success, copy `result.x_trial` and `result.F_trial` (and `result.D_trial`,
+if the consumer needs the derivatives) before the next call; see
+[Using a line search](@ref).
+
+## Credits
+
+**Multiobjective Wolfe line search.** Julia reimplementation of the algorithm of
+L. R. Lucambio Pérez and L. F. Prudente, *A Wolfe line search algorithm for
+vector optimization*, ACM Trans. Math. Softw. 45(4), Article 37, 2019
+[LPP2019](@cite), for the vector Wolfe conditions of L. R. Lucambio Pérez and
+L. F. Prudente, *Nonlinear conjugate gradient methods for vector optimization*,
+SIAM J. Optim. 28(3):2690–2720, 2018 [LPP2018](@cite). Based on the authors'
+Fortran 90 code LSVecOpt
+(<https://lfprudente.github.io/files/LSVecOpt.tar.gz>, L. F. Prudente's web
+page; version of July 2018). The variant with the standard Wolfe conditions was
+modified to meet the BFGS methods of [PS2022](@cite) and [PS2024](@cite),
+following the versions of the code at <https://github.com/lfprudente/bfgsMOP>
+and <https://github.com/lfprudente/GlobalBFGS>.
+
+**Inner solver.** Reimplementation of the algorithm of J. J. Moré and
+D. J. Thuente, *Line search algorithms with guaranteed sufficient decrease*,
+ACM Trans. Math. Softw. 20(3):286–307, 1994 [MT1994](@cite), using as a
+reference the routines `dcsrch`/`dcstep` of MINPACK-2 (Moré and Thuente, 1983;
+Averick, Carter and Moré, 1993),
+<https://ftp.mcs.anl.gov/pub/MINPACK-2/csrch/>.
+
+## Implementation notes
+
+- **Strong and standard conditions.** [LPP2019](@cite) states the algorithm
+  for the strong Wolfe conditions (9). The standard variant changes only the
+  curvature test, as in the versions of the code used in [PS2022](@cite) and
+  [PS2024](@cite). The finite termination proved in [LPP2019](@cite) refers to
+  the strong variant.
+- **Termination of the standard variant.** Finite termination is proved in
+  [LPP2019](@cite), Theorem 2, for conditions (9), with an inner solver for
+  the two-sided conditions (12). No source cited here proves finite
+  termination for the standard variant, whose inner criterion is one-sided;
+  `max_iters` and `max_inner_iters` are safeguards.
+- **Inner criterion.** The versions of the code used in
+  [PS2022, PS2024](@cite) use, in the strong search, ``c_2`` (``\sigma``) as the upper
+  bound of the inner criterion; [LPP2019](@cite), (12), uses ``\bar c_2``
+  (``\bar\sigma``) on both sides. This implementation uses ``\bar c_2``, as in
+  [LPP2019](@cite). In the standard variant, the inner criterion bounds the
+  derivative only from below.
+- **Coefficients.** A comment in LSVecOpt says that `gtol` must be less than
+  `ftol`, while the code requires `ftol < gtol`. It appears to be a
+  typographical error; we read it as ``c_1<c_2`` (``\rho<\sigma``), the
+  condition of [LPP2019](@cite).
+- **Bound on ``c_1``.** A comment in LSVecOpt states ``c_1\leq1/2`` in
+  general, but the code requires it only with quadratic objectives; we follow
+  [LPP2019](@cite).
+- **Termination reasons.** [LPP2019](@cite) provides two outcomes (convergence
+  and a warning at ``\alpha_{\max}``). The other outcomes (minimum step,
+  rounding errors, small interval, iteration limit) come from LSVecOpt and
+  MINPACK-2; in this implementation they are warnings, with the last step
+  returned.
+- **Extrapolation.** [LPP2019](@cite) leaves ``\delta>1`` free; in this
+  implementation the extrapolation is that of Moré–Thuente (factors 1.1 and
+  4), as in LSVecOpt (Section 4.3 of [LPP2019](@cite)).
+- **Constants.** [LPP2019](@cite) does not fix the outer iteration limit, the
+  interval tolerance or the minimum step; we chose 100, `1e-20` and 0, the
+  values of LSVecOpt.
+- **Choice of ``i_k``.** [LPP2019](@cite) admits any index that violates (11);
+  we choose the first violator, testing the sufficient decrease before the
+  curvature, as in LSVecOpt.
+- **Quadratic objectives.** The special treatment of convex quadratic
+  objectives in [LPP2019](@cite), Section 4.4, is not implemented.
+- **Returned values.** LSVecOpt returns only the step and the counters; this
+  implementation also returns the values and the directional derivatives at
+  the accepted step, as the versions used in [PS2022, PS2024](@cite) do, to
+  avoid reevaluation by the solver.
+- **Default ``c_2``.** [LPP2019](@cite) recommends ``c_2`` (``\sigma``)
+  between 0.1 and 0.9; we chose 0.1, the value used in the experiments of
+  [LPP2019](@cite), of the thesis [S2023](@cite) and of
+  [PS2022, PS2024](@cite).
+- **Cone.** [LPP2019](@cite) handles cones ``K`` with finitely many
+  generators; this implementation handles the Pareto order
+  (``\mathbb{R}^m_+``). For another cone, pass ``\langle w_i,F\rangle`` as the
+  objectives, where ``w_1,\ldots,w_p`` generate the dual cone as in
+  [LPP2019](@cite), Section 3.
+- **Notation.** ``c_1`` and ``c_2`` correspond to ``\rho`` and ``\sigma`` of
+  [LPP2019](@cite) and [PS2024](@cite), to ``c_1`` and ``c_2`` of the thesis
+  [S2023](@cite) and of [PS2022](@cite), to `ftol` and `gtol` of LSVecOpt and
+  to ``\mu`` and ``\eta`` of Moré–Thuente; see the table in [Wolfe
+  conditions](@ref wolfe-conditions).
+- **Single precision.** The constants, including `xtol = 1e-20`, are the same
+  for every element type. In `Float32`, when ``|\mathcal{D}(x,d(x))|`` is at
+  the scale of the precision of the type, the search may end with
+  `:rounding_errors`, including with `alpha = 0`.
+- **Counters.** `nfev` and `ndev` count calls to the vector callbacks, so they
+  differ from the counts of Table 1 of [LPP2019](@cite), which count each
+  objective; see [Counters](@ref).
+- **Cost per inner step.** The inner solver works with one objective, but each
+  inner step evaluates all ``m`` objectives and their directional derivatives
+  through the vector callbacks; there is no per-objective callback. The values
+  are reused by the outer test at the same step.
+
+## Method reference
+
+```@docs
+MultiObjectiveLineSearches.Wolfe
+```

@@ -18,7 +18,7 @@ function configure_linesearch end
 
 Run a prepared search and return a [`LineSearchResult`](@ref).
 `maxstep` is a nonnegative upper bound on the step (`Inf` adds no restriction);
-other keywords depend on the method.
+other keywords depend on the method ([`BackTracking`](@ref), [`Wolfe`](@ref)).
 
 On success, copy the borrowed result arrays into the consumer state before
 another call. Inputs must not alias those buffers. See [Using a line search](@ref)
