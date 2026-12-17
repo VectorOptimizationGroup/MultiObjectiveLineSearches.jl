@@ -84,10 +84,13 @@ conditions (9), which with `condition = :strong` read
 
 They note that any step satisfying (9) satisfies the strong Wolfe conditions
 of [LPP2018](@cite) (page 37:4), and that a step satisfying the strong
-conditions satisfies the standard ones (page 37:3). The formulation of
-[LPP2019](@cite) is for a cone with finitely many generators; `Wolfe` handles
-the multiobjective case, where ``\phi_i`` is the ``i``-th objective along the
-direction.
+conditions satisfies the standard ones (page 37:3). [LPP2019](@cite) states
+the algorithm for a cone ``K`` whose positive polar cone ``K^*`` is finitely
+generated, ``K^*=\operatorname{cone}(\operatorname{conv}(\{w_1,\ldots,w_p\}))``,
+with ``\phi_i(\alpha)=\langle w_i,F(x+\alpha d(x))\rangle`` (Section 3,
+page 37:4). `Wolfe` handles the multiobjective case, ``K=\mathbb{R}^m_+``
+with the canonical basis of ``\mathbb{R}^m`` as ``w_1,\ldots,w_m``
+(page 37:3), where ``\phi_i`` is the ``i``-th objective along the direction.
 
 With `condition = :standard`, the curvature condition is replaced by
 
@@ -169,10 +172,14 @@ terminates in a finite number of outer iterations.
   unless the inner solver brackets a step.
 
 The inner solver keeps an interval with the safeguarded cubic, quadratic and
-secant steps of [MT1994](@cite), Sections 2 to 4, with the extrapolation
-factors 1.1 and 4 of their equation (2.2) and a bisection when the interval
-does not shrink by the factor 0.66 in two trials. It is restarted at every
-outer iteration.
+secant steps of [MT1994](@cite), Sections 2 to 4, and a bisection when the
+interval does not shrink by the factor 0.66 in two trials. It is restarted at
+every outer iteration, with initial trial step ``\alpha_k``. In the bracketing
+phase, the outer iteration ends after this first inner step, so
+``\alpha_{k+1}`` lies in the initial range ``[0,5\alpha_k]`` of MINPACK-2,
+capped at ``\alpha_{\max}``. The range with the factors 1.1 and 4 that
+[MT1994](@cite) use after their equation (2.2) applies only to later inner
+steps without bracketing, which `Wolfe` does not take.
 With `condition = :strong`, it stops when both conditions (12) hold. With
 `condition = :standard`, the bound on the derivative is one-sided,
 ``\phi_{i_k}'(\alpha)\geq\bar c_2\mathcal{D}(x,d(x))``.
@@ -203,7 +210,10 @@ accept the step.
 `nfev` and `ndev` count calls to the vector callbacks: each call evaluates every
 objective and adds one. Each trial step is evaluated once, values and
 directional derivatives together, and the outer test reuses the values computed
-for the inner solver at the same step, so `nfev == ndev`. `iterations` counts
+for the inner solver at the same step, so `nfev == ndev` on `:success` and
+`:warning`. On `:failure` with separate callbacks, an error from `evaluate!` or
+a nonfinite value ends the search before `derivative!` is called, and then
+`nfev == ndev + 1`. `iterations` counts
 outer iterations and `inner_iterations` the inner iterations of all outer
 iterations (the columns outiter and initer of Table 1 of [LPP2019](@cite)).
 
@@ -216,16 +226,17 @@ for Problem 1 below, Table 1 reports nfev 21 and ngev 19, and `Wolfe` reports
 ## Usage
 
 Problem 1 of [LPP2019](@cite), Section 5, combines the functions (36) and (37),
+with their parameter ``\beta=0.16`` in (36) and ``\beta=0.004`` in (37)
+(page 37:15),
 
 ```math
-F_1(t)=-\frac{t}{t^2+\beta_1},\qquad
-F_2(t)=(t+\beta_2)^5-2(t+\beta_2)^4,
+F_1(t)=-\frac{t}{t^2+0.16},\qquad
+F_2(t)=(t+0.004)^5-2(t+0.004)^4,
 ```
 
-with ``\beta_1=0.16`` and ``\beta_2=0.004``, at the point ``x=0`` with
-direction ``d(x)=1``, so ``\phi_i=F_i``. Then
-``\phi_1'(0)=-1/\beta_1=-6.25`` and
-``\phi_2'(0)=(5\beta_2-8)\beta_2^3\approx-5.1\cdot10^{-7}``, so
+at the point ``x=0`` with direction ``d(x)=1``, so ``\phi_i=F_i``. Then
+``\phi_1'(0)=-1/0.16=-6.25`` and
+``\phi_2'(0)=(5\cdot0.004-8)\cdot0.004^3\approx-5.1\cdot10^{-7}``, so
 ``\mathcal{D}(x,d(x))=\phi_2'(0)``. With ``\alpha_0=3`` and the defaults
 ``c_1=10^{-4}`` and ``c_2=0.1``, Table 1 reports the step 0.4 after two outer
 iterations and 17 inner iterations.
@@ -339,13 +350,17 @@ Averick, Carter and Moré, 1993),
   rounding errors, small interval, iteration limit) come from LSVecOpt and
   MINPACK-2; in this implementation they are warnings, with the last step
   returned.
-- **Extrapolation.** [LPP2019](@cite) leaves ``\delta>1`` free; in this
-  implementation the extrapolation is that of Moré–Thuente (factors 1.1 and
-  4), as in LSVecOpt (Section 4.3 of [LPP2019](@cite)).
+- **Extrapolation.** [LPP2019](@cite) leaves ``\delta>1`` free and runs Step 3
+  with the inner solver, stating ``\delta=1.1`` (Sections 4.1 and 4.3). As
+  in LSVecOpt, the inner solver is restarted at every outer iteration, so the
+  step of the bracketing phase comes from its first step, in the initial range
+  ``[0,5\alpha_k]`` of MINPACK-2 capped at ``\alpha_{\max}``: the ratio
+  ``\alpha_{k+1}/\alpha_k`` is at most 5 and may be below 1.1. The factors 1.1
+  and 4 of Moré–Thuente act only in later inner steps without bracketing.
 - **Constants.** [LPP2019](@cite) does not fix the outer iteration limit, the
   interval tolerance or the minimum step; we chose 100, `1e-20` and 0, the
   values of LSVecOpt.
-- **Choice of ``i_k``.** [LPP2019](@cite) admits any index that violates (11);
+- **Choice of ``i_k``.** [LPP2019](@cite) admits any index for which (11) holds;
   we choose the first violator, testing the sufficient decrease before the
   curvature, as in LSVecOpt.
 - **Quadratic objectives.** The special treatment of convex quadratic
@@ -356,13 +371,14 @@ Averick, Carter and Moré, 1993),
   avoid reevaluation by the solver.
 - **Default ``c_2``.** [LPP2019](@cite) recommends ``c_2`` (``\sigma``)
   between 0.1 and 0.9; we chose 0.1, the value used in the experiments of
-  [LPP2019](@cite), of the thesis [S2023](@cite) and of
+  [LPP2019](@cite) (except Problem 4, where they set ``10^{-3}`` for reasons
+  of scale; pages 37:17 and 37:19), of the thesis [S2023](@cite) and of
   [PS2022, PS2024](@cite).
-- **Cone.** [LPP2019](@cite) handles cones ``K`` with finitely many
-  generators; this implementation handles the Pareto order
-  (``\mathbb{R}^m_+``). For another cone, pass ``\langle w_i,F\rangle`` as the
-  objectives, where ``w_1,\ldots,w_p`` generate the dual cone as in
-  [LPP2019](@cite), Section 3.
+- **Cone.** [LPP2019](@cite) handles cones ``K`` whose positive polar cone
+  ``K^*`` is finitely generated, by ``w_1,\ldots,w_p`` (Section 3); this
+  implementation handles the Pareto order (``\mathbb{R}^m_+``). For another
+  such cone, pass ``\langle w_i,F\rangle``, ``i=1,\ldots,p``, as the
+  objectives.
 - **Notation.** ``c_1`` and ``c_2`` correspond to ``\rho`` and ``\sigma`` of
   [LPP2019](@cite) and [PS2024](@cite), to ``c_1`` and ``c_2`` of the thesis
   [S2023](@cite) and of [PS2022](@cite), to `ftol` and `gtol` of LSVecOpt and
@@ -373,8 +389,8 @@ Averick, Carter and Moré, 1993),
   the scale of the precision of the type, the search may end with
   `:rounding_errors`, including with `alpha = 0`.
 - **Counters.** `nfev` and `ndev` count calls to the vector callbacks, so they
-  differ from the counts of Table 1 of [LPP2019](@cite), which count each
-  objective; see [Counters](@ref).
+  differ from nfev and ngev of Table 1 of [LPP2019](@cite), since the
+  authors' code counts each objective; see [Counters](@ref).
 - **Cost per inner step.** The inner solver works with one objective, but each
   inner step evaluates all ``m`` objectives and their directional derivatives
   through the vector callbacks; there is no per-objective callback. The values
