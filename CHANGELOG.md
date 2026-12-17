@@ -10,6 +10,17 @@ and releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `Wolfe`: new termination reason `:indistinguishable_point`. Before evaluating
+  a trial step, the search compares its point `x + αd` with `x` and with the
+  points of the endpoints of the inner interval; on a repetition it returns a
+  `:warning` with the best step of the inner search and complete buffers, or a
+  `:failure` (without evaluation, as `BackTracking`) if that step, or the first
+  trial, does not change `x`. Searches that used to evaluate the same point
+  many times until `:rounding_errors` or `:max_inner_iterations` now stop
+  earlier, with fewer evaluations; the other searches are unchanged.
+
+### Changed
+
 - **Breaking:** `LineSearchResult` has the positional constructor
   `LineSearchResult(status, alpha, reason, message, nfev, ndev, iterations,
   inner_iterations, x_trial, F_trial, D_trial)`; `success` is derived from

@@ -187,10 +187,11 @@ With `condition = :strong`, it stops when both conditions (12) hold. With
 ## Termination
 
 The result `status` is `:success`, `:warning` or `:failure`; see
-[Using a line search](@ref). On `:warning`, `alpha` is the last evaluated step,
-`x_trial`, `F_trial` and `D_trial` are complete at `alpha`, and the sufficient
-decrease may fail except at `:maximum_step`; the consumer decides whether to
-accept the step.
+[Using a line search](@ref). On `:warning`, `alpha` is the last evaluated step
+(with `:indistinguishable_point`, the best step of the inner search, whose
+point may equal the last evaluated one), `x_trial`, `F_trial` and `D_trial` are
+complete at `alpha`, and the sufficient decrease may fail except at
+`:maximum_step`; the consumer decides whether to accept the step.
 
 | `reason` | `status` | Meaning |
 |:---|:---|:---|
@@ -201,6 +202,8 @@ accept the step.
 | `:interval_tolerance` | `:warning` | The inner interval is below `xtol` relative to its upper end |
 | `:max_iterations` | `:warning` | `max_iters` outer iterations made |
 | `:max_inner_iterations` | `:warning` | `max_inner_iters` inner iterations made in one outer iteration |
+| `:indistinguishable_point` | `:warning` | The next inner trial point repeats, in floating point, ``x`` or the point of an endpoint of the inner interval; the best step of the inner search is returned |
+| `:indistinguishable_point` | `:failure` | The first trial point, or the best step of the inner search, gives ``x`` itself; as in [BackTracking](@ref backtracking), the search ends without evaluating it |
 | `:evaluation_failure` | `:failure` | A callback returned an error message |
 | `:nonfinite_evaluation` | `:failure` | A value or directional derivative is `NaN` or infinite |
 | `:step_limit` | `:failure` | The per-call `maxstep` is zero or below `minstep`; nothing is evaluated |
@@ -357,6 +360,20 @@ Averick, Carter and Moré, 1993),
   ``[0,5\alpha_k]`` of MINPACK-2 capped at ``\alpha_{\max}``: the ratio
   ``\alpha_{k+1}/\alpha_k`` is at most 5 and may be below 1.1. The factors 1.1
   and 4 of Moré–Thuente act only in later inner steps without bracketing.
+- **Indistinguishable points.** When ``\alpha d(x)`` is below the resolution
+  of ``x``, distinct steps give the same point ``x+\alpha d(x)``, and the
+  inner solver may keep proposing steps whose point was already evaluated
+  until the interval reaches the precision of ``\alpha``. Before evaluating
+  a step, `Wolfe` compares its point, component by component, with ``x`` and
+  with the points of the two endpoints ``\alpha_l`` and ``\alpha_u`` of the
+  inner interval, and on a repetition stops with `:indistinguishable_point`:
+  a warning with ``\alpha_l``, evaluated again only if the last evaluated
+  point is another one, or a failure if the point of ``\alpha_l`` (or of the
+  first trial) is ``x``. A return of the inner solver to ``\alpha_l`` itself,
+  which ends the inner search with `:rounding_errors`, is not a repetition.
+  LSVecOpt and MINPACK-2 evaluate every trial step, so this implementation
+  differs from them only when a point repeats; in the cases compared with
+  them, no point repeats.
 - **Constants.** [LPP2019](@cite) does not fix the outer iteration limit, the
   interval tolerance or the minimum step; we chose 100, `1e-20` and 0, the
   values of LSVecOpt.

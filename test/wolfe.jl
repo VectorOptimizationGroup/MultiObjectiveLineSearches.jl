@@ -449,3 +449,67 @@ end
         @test wolfe_allocations(search, x, d, Fx, slopes, T(3)) == 0
     end
 end
+
+# Points on an integer grid: x = 2^(p-1) with p the precision of T, so x + αd with
+# d = 1 is x plus α rounded to an integer, and distinct steps often give the same
+# point. Two objectives with minimizers c and 2c along the direction.
+function grid_search(::Type{T}, c, alpha0, condition, path) where {T}
+    x, d = [T(2)^(precision(T) - 1)], T[1]
+    points, record = T[], Ref(true)
+    point = (F, D, y, dir) -> begin
+        t = y[1] - x[1]
+        F === nothing || (record[] && push!(points, t); F[1] = (t - c)^2; F[2] = (t - 2c)^2)
+        D === nothing || (D[1] = 2(t - c) * dir[1]; D[2] = 2(t - 2c) * dir[1])
+        return nothing
+    end
+    Fx, slopes = base_data(point, x, d, 2)
+    empty!(points)
+    cb = Counted(point)
+    search = configure_linesearch(Wolfe(; condition), value_cb(cb), x, Fx; capabilities(cb, path)...)
+    return search, cb, points, record, x, d, Fx, slopes
+end
+
+@testset "Wolfe :indistinguishable_point ($T)" for T in (Float32, Float64)
+    for condition in (:strong, :standard), path in (:joint, :separate)
+        # First trial: x + α₀d == x, a failure without evaluation, as in BackTracking.
+        search, cb, points, record, x, d, Fx, slopes = grid_search(T, T(0.6), T(1.5), condition, path)
+        r = @inferred perform_linesearch!(search, x, d, Fx; slopes, alpha0 = T(0.3))
+        @test (r.status, r.reason, r.alpha) == (:failure, :indistinguishable_point, T(0.3))
+        @test r.message == "The trial point is indistinguishable from x"
+        @test (r.nfev, r.ndev, r.iterations, r.inner_iterations) == (0, 0, 0, 0) && isempty(points)
+
+        # Inner search: the best step α_l is 0 and the next trial gives x again.
+        r = @inferred perform_linesearch!(search, x, d, Fx; slopes, alpha0 = T(1.5))
+        @test (r.status, r.reason, r.alpha) == (:failure, :indistinguishable_point, zero(T))
+        @test r.message == "The trial point is indistinguishable from x"
+        @test points == T[2] && (r.nfev, r.ndev) == (1, 1)
+
+        # Warnings return α_l with complete buffers; every point is evaluated once,
+        # and α_l again only when the last evaluated point is another one.
+        for (c, alpha0, seen, last) in ((T(3.3), T(1.5), T[2, 8, 3], T(3)),
+                                        (T(1.1), T(4), T[4, 1, 3, 1], T(1)))
+            search, cb, points, record, x, d, Fx, slopes = grid_search(T, c, alpha0, condition, path)
+            r = @inferred perform_linesearch!(search, x, d, Fx; slopes, alpha0)
+            @test (r.status, r.reason) == (:warning, :indistinguishable_point)
+            @test r.message == "The next trial point repeats an evaluated point"
+            @test r.alpha == search.inner.best && points == seen
+            @test r.nfev == r.ndev == length(seen)
+            y = x .+ r.alpha .* d
+            F, D = similar(Fx), similar(Fx); cb.point(F, D, y, d)
+            @test r.x_trial == y && y[1] - x[1] == last && r.F_trial == F && r.D_trial == D
+            @test r.F_trial[1] <= Fx[1]   # α_l: the lowest value of the inner objective
+            record[] = false
+            @test wolfe_allocations(search, x, d, Fx, slopes, alpha0) == 0
+        end
+    end
+
+    # Which points are repetitions: x, α_l and α_u, except a return to α_l itself.
+    x, d = [T(2)^(precision(T) - 1)], T[1]
+    st = MultiObjectiveLineSearches.MTState{T}()
+    st.best, st.other = T(1.8), T(6)
+    repeats(a) = MultiObjectiveLineSearches._repeats_point(x, d, T(a), st)
+    @test repeats(0.3) && repeats(2.2) && repeats(5.9)
+    @test !repeats(1.8) && !repeats(3) && !repeats(0.6)
+    x, d = T[0], T[1]   # every step gives a distinct point
+    @test !repeats(0.3) && !repeats(2.2) && !repeats(5.9)
+end

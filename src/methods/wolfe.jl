@@ -199,6 +199,25 @@ end
     return :ok, nothing, nfev, ndev
 end
 
+# Whether x + a d and x + b d are the same point in floating point, component by
+# component, with the expression that `_wolfe_evaluate!` uses for x_trial.
+@inline function _same_point(x, d, a::T, b::T) where {T}
+    for j in eachindex(x, d)
+        x[j] + a * d[j] == x[j] + b * d[j] || return false
+    end
+    return true
+end
+
+# Whether the point at the new inner trial `alpha` is x or the point of an
+# endpoint (α_l, α_u) of the inner interval, whose values are known. The return of
+# `mt_step!` to α_l itself (no further progress possible) is not a repetition:
+# α_l is evaluated again and the inner search stops on it.
+@inline function _repeats_point(x, d, alpha::T, inner::MTState{T}) where {T}
+    alpha == inner.best && return false
+    return _same_point(x, d, alpha, zero(T)) || _same_point(x, d, alpha, inner.best) ||
+           _same_point(x, d, alpha, inner.other)
+end
+
 # Outer test at the evaluated trial (P (9) and (11)). Sufficient decrease is
 # tested for every objective before the curvature; the first violator in
 # increasing index order is returned (0 if none), as in LSVecOpt (V9 (a)).
@@ -242,7 +261,11 @@ const _WOLFE_WARNINGS = (
     interval_tolerance = "The inner search interval is below the tolerance",
     max_iterations = "Maximum number of outer iterations reached",
     max_inner_iterations = "Maximum number of inner iterations reached",
+    indistinguishable_point = "The next trial point repeats an evaluated point",
 )
+
+# Same message as BackTracking.
+const _WOLFE_SAME_AS_X = "The trial point is indistinguishable from x"
 
 """
     perform_linesearch!(search::PreparedWolfe, x, d, Fx; slopes, maxstep=Inf, alpha0=nothing)
@@ -258,6 +281,10 @@ Returns `:success` when the condition holds; warnings (`:maximum_step`,
 `:minimum_step`, `:rounding_errors`, `:interval_tolerance`, `:max_iterations`,
 `:max_inner_iterations`) return the last evaluated step with complete buffers;
 failures are `:evaluation_failure`, `:nonfinite_evaluation` and `:step_limit`.
+`:indistinguishable_point` ends the search when a trial point repeats, in
+floating point, `x` or an endpoint of the inner interval: a warning with the best
+step of the inner search and complete buffers, or a failure if that step (or the
+first trial) does not change `x`.
 `iterations` counts outer iterations and `inner_iterations` the inner iterations.
 See [`Wolfe`](@ref) for the conditions and [Termination](@ref) for the reasons.
 """
@@ -285,6 +312,9 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
         slopes[i] < slopes[ind] && (ind = i)
     end
 
+    _same_point(x, d, alpha, zero(T)) &&
+        return _wolfe_finish(search, :failure, alpha, :indistinguishable_point,
+                             _WOLFE_SAME_AS_X, 0, 0, 0, 0)
     reason, message, nfev, ndev = _wolfe_evaluate!(search, x, d, alpha, nfev, ndev)
     reason === :ok ||
         return _wolfe_finish(search, :failure, alpha, reason, message, nfev, ndev, 0, 0)
@@ -334,6 +364,22 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
             next, inner_status = mt_step!(inner, alpha, F_trial[ind], D_trial[ind])
             inner_status === :evaluate || break
             is_bracketed |= bracketed(inner)
+            if _repeats_point(x, d, next, inner)
+                # Nothing new to evaluate: end with the best step α_l.
+                best = inner.best
+                _same_point(x, d, best, zero(T)) &&
+                    return _wolfe_finish(search, :failure, best, :indistinguishable_point,
+                                         _WOLFE_SAME_AS_X, nfev, ndev, iterations, inner_total)
+                if !_same_point(x, d, alpha, best)   # the buffers hold another point
+                    reason, message, nfev, ndev = _wolfe_evaluate!(search, x, d, best, nfev, ndev)
+                    reason === :ok ||
+                        return _wolfe_finish(search, :failure, best, reason, message, nfev, ndev,
+                                             iterations, inner_total)
+                end
+                return _wolfe_finish(search, :warning, best, :indistinguishable_point,
+                                     _WOLFE_WARNINGS.indistinguishable_point, nfev, ndev,
+                                     iterations, inner_total)
+            end
             alpha = next
             reason, message, nfev, ndev = _wolfe_evaluate!(search, x, d, alpha, nfev, ndev)
             reason === :ok ||
