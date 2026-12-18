@@ -8,6 +8,10 @@ and releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-18
+
+First registered release.
+
 ### Changed
 
 - `Wolfe`: new termination reason `:indistinguishable_point`. Before evaluating
@@ -73,4 +77,5 @@ and releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Optional per-call `alpha0` replacing the configured initial step, for steps
   computed by the caller (for example, Barzilai–Borwein steps).
 
-[Unreleased]: https://github.com/VectorOptimizationGroup/MultiObjectiveLineSearches.jl/commits/main
+[Unreleased]: https://github.com/VectorOptimizationGroup/MultiObjectiveLineSearches.jl/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/VectorOptimizationGroup/MultiObjectiveLineSearches.jl/releases/tag/v0.1.0
