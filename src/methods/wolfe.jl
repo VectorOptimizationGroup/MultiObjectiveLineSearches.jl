@@ -1,7 +1,7 @@
 """
     Wolfe(; condition=:strong, c_1=1e-4, c_2=0.1, initial_step=InitialStatic(),
           minstep=0.0, maxstep=1e10, max_iters=100, max_inner_iters=100,
-          xtol=1e-20, verbose=0)
+          xtol=1e-20, inner_upper=:inner, verbose=0)
 
 Multiobjective Wolfe line search of Lucambio Pérez and Prudente (ACM TOMS, 2019)
 for the Pareto order: an outer loop over the objectives with an inner
@@ -19,6 +19,22 @@ Moré–Thuente search on one objective at a time.
 relative interval tolerance of the inner search. `verbose=1` logs the final
 diagnostic.
 
+`inner_upper` sets the upper bound of the inner Moré–Thuente criterion with
+`condition = :strong`: `:inner` (default) accepts `|φ'_i(α)| ≤ -c̄_2 𝒟`, with
+the inner coefficient `c̄_2` on both sides (Lucambio Pérez and Prudente 2019,
+(12)); `:outer` accepts `c̄_2 𝒟 ≤ φ'_i(α) ≤ -c_2 𝒟`, the upper bound of the
+outer strong condition, as the modified `dcsrch` of the CGMOP code of
+Lucambio Pérez and Prudente (SIAM J. Optim. 2018; `morethuente.f`, lines
+250–251) does. With `condition = :standard` the inner criterion has no upper
+bound and `inner_upper` has no effect.
+
+A trial step with a nonfinite value or directional derivative violates the
+conditions: it becomes the upper end of the search, as in the CGMOP code, and
+the inner search goes on with the first violating objective; when the values
+of that objective are not finite, the step is halved towards the best inner
+step. The search fails with `:nonfinite_evaluation` only when it cannot find a
+finite step (see the [Wolfe](@ref wolfe) page).
+
 Prepare with [`configure_linesearch`](@ref), supplying `derivative!` or
 `value_derivative!`, and pass `slopes` (the directional derivatives at `x`) to
 each execution; `alpha0` is optional per call. `nfev` and `ndev` count calls to
@@ -35,19 +51,22 @@ struct Wolfe{I<:InitialStatic,C<:Real,S<:Real,L<:Real,U<:Real,X<:Real} <: Abstra
     max_iters::Int
     max_inner_iters::Int
     xtol::X
+    inner_upper::Symbol
     verbose::Int
 end
 
 function Wolfe(; condition::Symbol=:strong, c_1::Real=1e-4, c_2::Real=0.1,
                initial_step::InitialStatic=InitialStatic(), minstep::Real=0.0,
                maxstep::Real=1e10, max_iters::Integer=100,
-               max_inner_iters::Integer=100, xtol::Real=1e-20, verbose::Integer=0)
+               max_inner_iters::Integer=100, xtol::Real=1e-20,
+               inner_upper::Symbol=:inner, verbose::Integer=0)
     return Wolfe(condition, c_1, c_2, initial_step, minstep, maxstep, Int(max_iters),
-                 Int(max_inner_iters), xtol, Int(verbose))
+                 Int(max_inner_iters), xtol, inner_upper, Int(verbose))
 end
 
 struct WolfeParams{T<:AbstractFloat}
     strong::Bool
+    outer_upper::Bool   # inner criterion bounded above by -c_2 𝒟 (inner_upper = :outer)
     c_1::T
     c_2::T
     inner_c_1::T   # ρ̄ = min(1.1ρ, 0.75ρ + 0.25σ)
@@ -85,6 +104,8 @@ function configure_linesearch(spec::Wolfe, evaluate!::E, x::AbstractVector,
         throw(ArgumentError("Wolfe requires derivative! or value_derivative!"))
     spec.condition === :strong || spec.condition === :standard ||
         throw(ArgumentError("condition must be :strong or :standard"))
+    spec.inner_upper === :inner || spec.inner_upper === :outer ||
+        throw(ArgumentError("inner_upper must be :inner or :outer"))
     spec.max_iters >= 0 && spec.max_inner_iters >= 0 ||
         throw(ArgumentError("max_iters and max_inner_iters must be nonnegative"))
     spec.verbose in (0, 1) || throw(ArgumentError("verbose must be 0 or 1"))
@@ -98,7 +119,8 @@ function configure_linesearch(spec::Wolfe, evaluate!::E, x::AbstractVector,
         throw(ArgumentError("xtol must be finite and nonnegative after conversion"))
     inner_c_1 = min(T(1.1) * c_1, T(0.75) * c_1 + T(0.25) * c_2)
     inner_c_2 = max(T(0.9) * c_2, T(0.25) * c_1 + T(0.75) * c_2)
-    options = WolfeParams(spec.condition === :strong, c_1, c_2, inner_c_1, inner_c_2,
+    options = WolfeParams(spec.condition === :strong, spec.inner_upper === :outer,
+                          c_1, c_2, inner_c_1, inner_c_2,
                           InitialStatic(alpha), lo, hi, spec.max_iters,
                           spec.max_inner_iters, xtol, spec.verbose)
     x_trial, F_trial, D_trial = similar(x), similar(Fx), similar(Fx)
@@ -174,7 +196,11 @@ _wolfe_initial_step(::Type, options, alpha0) =
 end
 
 # Evaluate every objective and directional derivative at x + alpha d into the
-# trial buffers. Returns (reason, message, nfev, ndev); reason is :ok on success.
+# trial buffers. Returns (reason, message, nfev, ndev); reason is :ok when every
+# value and directional derivative is finite, :nonfinite when some is NaN or
+# infinite (the buffers are complete; the derivatives are evaluated even after a
+# nonfinite value, since the inner search may need those of another objective)
+# and :evaluation_failure when a callback returns an error message.
 @inline function _wolfe_evaluate!(search, x, d, alpha, nfev, ndev)
     x_trial, F_trial, D_trial = search.x_trial, search.F_trial, search.D_trial
     @. x_trial = x + alpha * d
@@ -182,8 +208,6 @@ end
         nfev += 1
         message = _callback_message(search.evaluate!(F_trial, x_trial), "evaluate!")
         message === nothing || return :evaluation_failure, message, nfev, ndev
-        all(isfinite, F_trial) ||
-            return :nonfinite_evaluation, "Nonfinite objective value at the trial point", nfev, ndev
         ndev += 1
         message = _callback_message(search.derivative!(D_trial, x_trial, d), "derivative!")
     else
@@ -193,9 +217,7 @@ end
                                     "value_derivative!")
     end
     message === nothing || return :evaluation_failure, message, nfev, ndev
-    all(isfinite, F_trial) && all(isfinite, D_trial) ||
-        return :nonfinite_evaluation, "Nonfinite value or directional derivative at the trial point",
-               nfev, ndev
+    all(isfinite, F_trial) && all(isfinite, D_trial) || return :nonfinite, nothing, nfev, ndev
     return :ok, nothing, nfev, ndev
 end
 
@@ -220,21 +242,23 @@ end
 
 # Outer test at the evaluated trial (P (9) and (11)). Sufficient decrease is
 # tested for every objective before the curvature; the first violator in
-# increasing index order is returned (0 if none), as in LSVecOpt (V9 (a)).
+# increasing index order is returned (0 if none), as in LSVecOpt (V9 (a)). A
+# nonfinite value violates the sufficient decrease and a nonfinite directional
+# derivative the curvature condition (also in the standard variant), so a
+# nonfinite trial never converges and always has a violator.
 @inline function _wolfe_test(search, Fx, alpha::T, decrease::T, curvature::T) where {T}
     F, D = search.F_trial, search.D_trial
     strong = search.options.strong
     violator = 0
     for i in eachindex(Fx)
-        if !(F[i] <= Fx[i] + alpha * decrease)
+        if !(isfinite(F[i]) && F[i] <= Fx[i] + alpha * decrease)
             violator = i
             break
         end
     end
-    sufficient = violator == 0
-    if sufficient && strong
+    if violator == 0
         for i in eachindex(D)
-            if D[i] > curvature
+            if !isfinite(D[i]) || (strong && D[i] > curvature)
                 violator = i
                 break
             end
@@ -242,7 +266,7 @@ end
     end
     largest = maximum(D)
     curvature_ok = strong ? abs(largest) <= curvature : largest >= -curvature
-    return violator, sufficient && curvature_ok
+    return violator, violator == 0 && curvature_ok
 end
 
 @inline function _wolfe_finish(search, status, alpha, reason, message, nfev, ndev,
@@ -267,6 +291,18 @@ const _WOLFE_WARNINGS = (
 # Same message as BackTracking.
 const _WOLFE_SAME_AS_X = "The trial point is indistinguishable from x"
 
+const _WOLFE_NONFINITE = "No trial step with finite values and directional derivatives was found"
+
+# A warning returns complete buffers; if the last evaluated trial is not finite,
+# the search fails instead (no finite step was found).
+@inline function _wolfe_warning(search, alpha, warning, finite, nfev, ndev, iterations, inner)
+    finite ||
+        return _wolfe_finish(search, :failure, alpha, :nonfinite_evaluation, _WOLFE_NONFINITE,
+                             nfev, ndev, iterations, inner)
+    return _wolfe_finish(search, :warning, alpha, warning, _WOLFE_WARNINGS[warning],
+                         nfev, ndev, iterations, inner)
+end
+
 """
     perform_linesearch!(search::PreparedWolfe, x, d, Fx; slopes, maxstep=Inf, alpha0=nothing)
 
@@ -279,8 +315,12 @@ below `minstep`, or zero, returns `:step_limit` without evaluation.
 
 Returns `:success` when the condition holds; warnings (`:maximum_step`,
 `:minimum_step`, `:rounding_errors`, `:interval_tolerance`, `:max_iterations`,
-`:max_inner_iterations`) return the last evaluated step with complete buffers;
-failures are `:evaluation_failure`, `:nonfinite_evaluation` and `:step_limit`.
+`:max_inner_iterations`) return the last evaluated step with complete, finite
+buffers; failures are `:evaluation_failure`, `:nonfinite_evaluation` and
+`:step_limit`. A trial with a nonfinite value or directional derivative is
+treated as too long and the search goes on with shorter steps;
+`:nonfinite_evaluation` means that no finite step was found (the step cannot be
+halved further, or a limit was reached at a nonfinite trial).
 `:indistinguishable_point` ends the search when a trial point repeats, in
 floating point, `x` or an endpoint of the inner interval: a warning with the best
 step of the inner search and complete buffers, or a failure if that step (or the
@@ -302,7 +342,7 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
     alpha = min(initial, alpha_max)
     decrease = options.c_1 * theta        # slope of the sufficient-decrease line
     curvature = -options.c_2 * theta      # -σΘ > 0
-    criterion = options.strong ? :two_sided : :lower_only
+    criterion = !options.strong ? :lower_only : options.outer_upper ? :bounded : :two_sided
     F_trial, D_trial = search.F_trial, search.D_trial
     nfev = ndev = iterations = inner_total = 0
 
@@ -316,8 +356,9 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
         return _wolfe_finish(search, :failure, alpha, :indistinguishable_point,
                              _WOLFE_SAME_AS_X, 0, 0, 0, 0)
     reason, message, nfev, ndev = _wolfe_evaluate!(search, x, d, alpha, nfev, ndev)
-    reason === :ok ||
+    reason === :evaluation_failure &&
         return _wolfe_finish(search, :failure, alpha, reason, message, nfev, ndev, 0, 0)
+    finite = reason === :ok   # whether the buffers at alpha are finite
     violator, converged = _wolfe_test(search, Fx, alpha, decrease, curvature)
     is_bracketed = false
     if violator != 0
@@ -342,8 +383,8 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
             warning = :max_iterations
         end
         if warning !== :none
-            return _wolfe_finish(search, :warning, alpha, warning, _WOLFE_WARNINGS[warning],
-                                 nfev, ndev, iterations, inner_total)
+            return _wolfe_warning(search, alpha, warning, finite, nfev, ndev, iterations,
+                                  inner_total)
         end
 
         # Inner Moré–Thuente search on objective `ind` with φ(0) = Fx[ind] and
@@ -351,16 +392,34 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
         iterations += 1
         inner = search.inner
         mt_start!(inner, alpha, Fx[ind], theta, options.inner_c_1, options.inner_c_2,
-                  options.xtol, options.minstep, alpha_max, criterion)
+                  options.xtol, options.minstep, alpha_max, criterion, curvature)
         steps = 0
         while true
             if steps >= options.max_inner_iters
-                return _wolfe_finish(search, :warning, alpha, :max_inner_iterations,
-                                     _WOLFE_WARNINGS.max_inner_iterations, nfev, ndev,
-                                     iterations, inner_total)
+                return _wolfe_warning(search, alpha, :max_inner_iterations, finite, nfev, ndev,
+                                      iterations, inner_total)
             end
             steps += 1
             inner_total += 1
+            if !(isfinite(F_trial[ind]) && isfinite(D_trial[ind]))
+                # The inner search cannot use a nonfinite value or slope of its own
+                # objective: the trial becomes the upper end and the step is halved
+                # towards the best inner step α_l (0 at the start of an outer
+                # iteration); the outer test then runs at the new trial.
+                best = inner.best
+                next = max(best + (alpha - best) / T(2), options.minstep)
+                (next < alpha && !_same_point(x, d, next, best)) ||
+                    return _wolfe_finish(search, :failure, alpha, :nonfinite_evaluation,
+                                         _WOLFE_NONFINITE, nfev, ndev, iterations, inner_total)
+                is_bracketed, alpha_max, alpha = true, alpha, next
+                reason, message, nfev, ndev = _wolfe_evaluate!(search, x, d, alpha, nfev, ndev)
+                reason === :evaluation_failure &&
+                    return _wolfe_finish(search, :failure, alpha, reason, message, nfev, ndev,
+                                         iterations, inner_total)
+                finite = reason === :ok
+                inner_status = :evaluate
+                break
+            end
             next, inner_status = mt_step!(inner, alpha, F_trial[ind], D_trial[ind])
             inner_status === :evaluate || break
             is_bracketed |= bracketed(inner)
@@ -372,19 +431,20 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
                                          _WOLFE_SAME_AS_X, nfev, ndev, iterations, inner_total)
                 if !_same_point(x, d, alpha, best)   # the buffers hold another point
                     reason, message, nfev, ndev = _wolfe_evaluate!(search, x, d, best, nfev, ndev)
-                    reason === :ok ||
+                    reason === :evaluation_failure &&
                         return _wolfe_finish(search, :failure, best, reason, message, nfev, ndev,
                                              iterations, inner_total)
+                    finite = reason === :ok
                 end
-                return _wolfe_finish(search, :warning, best, :indistinguishable_point,
-                                     _WOLFE_WARNINGS.indistinguishable_point, nfev, ndev,
-                                     iterations, inner_total)
+                return _wolfe_warning(search, best, :indistinguishable_point, finite, nfev, ndev,
+                                      iterations, inner_total)
             end
             alpha = next
             reason, message, nfev, ndev = _wolfe_evaluate!(search, x, d, alpha, nfev, ndev)
-            reason === :ok ||
+            reason === :evaluation_failure &&
                 return _wolfe_finish(search, :failure, alpha, reason, message, nfev, ndev,
                                      iterations, inner_total)
+            finite = reason === :ok
             # Without bracketing, one extrapolation step ends the inner search.
             is_bracketed || break
         end

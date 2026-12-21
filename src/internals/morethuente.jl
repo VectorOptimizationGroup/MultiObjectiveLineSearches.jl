@@ -43,15 +43,17 @@ mutable struct MTState{T<:AbstractFloat}
     xtol::T
     stpmin::T
     stpmax::T
+    upper::T        # upper bound of φ' in the :bounded criterion
     bracketed::Bool
     use_phi::Bool   # false while ψ may still drive the trial selection
     lower_only::Bool
+    bounded::Bool
 end
 
 function MTState{T}() where {T<:AbstractFloat}
     z = zero(T)
-    return MTState{T}(z, z, z, z, z, z, z, z, z, z, z, z, z, z, z, z, z,
-                      false, false, false)
+    return MTState{T}(z, z, z, z, z, z, z, z, z, z, z, z, z, z, z, z, z, z,
+                      false, false, false, false)
 end
 
 """
@@ -63,20 +65,26 @@ bracketed).
 bracketed(st::MTState) = st.bracketed
 
 """
-    mt_start!(st, stp, f0, g0, ftol, gtol, xtol, stpmin, stpmax, criterion) -> stp
+    mt_start!(st, stp, f0, g0, ftol, gtol, xtol, stpmin, stpmax, criterion,
+              upper=zero(T)) -> stp
 
 Reset `st` for a search from φ(0) = `f0`, φ'(0) = `g0 < 0` with first trial
 `stp ∈ [stpmin, stpmax]`, and return `stp` (to be evaluated). Sufficient
 decrease is φ(α) ≤ f0 + ftol·α·g0. `criterion` is `:two_sided`
-(|φ'(α)| ≤ gtol·|g0|, MT (1.2)) or `:lower_only` (φ'(α) ≥ gtol·g0).
+(|φ'(α)| ≤ gtol·|g0|, MT (1.2)), `:lower_only` (φ'(α) ≥ gtol·g0) or `:bounded`
+(gtol·g0 ≤ φ'(α) ≤ `upper`, with `upper ≥ 0`: the modified `dcsrch` of the
+CGMOP code, `morethuente.f`, lines 250–251); `upper` is used only by `:bounded`.
 """
 function mt_start!(st::MTState{T}, stp::T, f0::T, g0::T, ftol::T, gtol::T, xtol::T,
-                   stpmin::T, stpmax::T, criterion::Symbol) where {T<:AbstractFloat}
-    criterion === :two_sided || criterion === :lower_only ||
-        throw(ArgumentError("criterion must be :two_sided or :lower_only"))
+                   stpmin::T, stpmax::T, criterion::Symbol,
+                   upper::T=zero(T)) where {T<:AbstractFloat}
+    criterion === :two_sided || criterion === :lower_only || criterion === :bounded ||
+        throw(ArgumentError("criterion must be :two_sided, :lower_only or :bounded"))
     g0 < zero(T) || throw(ArgumentError("the initial slope must be negative"))
     ftol >= zero(T) && gtol >= zero(T) && xtol >= zero(T) ||
         throw(ArgumentError("ftol, gtol and xtol must be nonnegative"))
+    criterion === :bounded && !(upper >= zero(T)) &&
+        throw(ArgumentError("the upper bound of :bounded must be nonnegative"))
     zero(T) <= stpmin <= stp <= stpmax ||
         throw(ArgumentError("require 0 <= stpmin <= stp <= stpmax"))
     st.best = st.other = zero(T)
@@ -94,11 +102,14 @@ function mt_start!(st::MTState{T}, stp::T, f0::T, g0::T, ftol::T, gtol::T, xtol:
     st.bracketed = false
     st.use_phi = false
     st.lower_only = criterion === :lower_only
+    st.bounded = criterion === :bounded
+    st.upper = upper
     return stp
 end
 
 @inline function _mt_converged(st::MTState{T}, f::T, g::T, ftest::T) where {T}
     f <= ftest || return false
+    st.bounded && return g >= st.gtol * st.g0 && g <= st.upper
     return st.lower_only ? g >= st.gtol * st.g0 : abs(g) <= -st.gtol * st.g0
 end
 

@@ -150,6 +150,41 @@ end
     @test table == 3 * 32
 end
 
+@testset "Wolfe inner_upper = :outer (CGMOP inner criterion)" begin
+    cases = [c for c in LSVECOPT_REFERENCE["caso"] if !any(c["quadraticas"])]
+    changed = 0
+    for c in cases
+        p = line_problem(Float64, c["funcoes"], c["escala"])
+        x, d = [0.0], [1.0]
+        results = map((:inner, :outer)) do inner_upper
+            cb = Counted(line_point(p))
+            Fx, slopes = base_data(cb.point, x, d, length(p.letters))
+            strong = c["variante"] == "forte"
+            spec = Wolfe(; condition = strong ? :strong : :standard, c_1 = c["rho"],
+                         c_2 = c["sigma"], minstep = c["alpha_min"], maxstep = c["alpha_max"],
+                         inner_upper)
+            search = configure_linesearch(spec, value_cb(cb), x, Fx; capabilities(cb, :joint)...)
+            r = perform_linesearch!(search, x, d, Fx; slopes, alpha0 = c["alpha0"])
+            (r = r, Fx = Fx, slopes = slopes, strong = strong)
+        end
+        a, b = results
+        if !a.strong
+            # No upper bound in the standard variant: the option has no effect.
+            @test (a.r.alpha, a.r.reason, a.r.nfev, a.r.inner_iterations) ==
+                  (b.r.alpha, b.r.reason, b.r.nfev, b.r.inner_iterations)
+        else
+            @test b.r.status in (:success, :warning)
+            b.r.status === :success &&
+                @test all(check_wolfe_conditions(b.r, b.Fx, b.slopes, c["rho"], c["sigma"], true))
+            changed += (a.r.alpha, a.r.nfev) != (b.r.alpha, b.r.nfev)
+        end
+    end
+    # The looser inner upper bound changes the path in some strong cases.
+    @test changed > 0
+    @test_throws ArgumentError configure_linesearch(Wolfe(inner_upper = :tight), (F, y) -> nothing,
+                                                    [0.0], [0.0]; derivative! = (D, y, d) -> nothing)
+end
+
 @testset "Wolfe conditions on random problems ($T)" for T in (Float32, Float64)
     rng = XorShift(0x0000000001352a6e)
     seen = Set{Symbol}()
@@ -325,6 +360,8 @@ end
     @test r.reason === :step_limit && cb.joint == 0
 
     # Callback failure and nonfinite output, at the first trial and inside the inner search.
+    # A message fails at once; a nonfinite value or slope makes the trial too long and
+    # the search recovers with a shorter finite step (G4-2).
     for (where, path) in ((1, :joint), (3, :joint), (1, :separate), (3, :separate))
         for fault in (:message, :nan_value, :inf_derivative)
             calls = Ref(0)
@@ -347,14 +384,89 @@ end
                 configure_linesearch(Wolfe(), vf, x, Fx; value_derivative! = jf) :
                 configure_linesearch(Wolfe(), vf, x, Fx; derivative! = df)
             r = perform_linesearch!(search, x, d, Fx; slopes, alpha0 = 4)
-            expected = fault === :message ? :evaluation_failure : :nonfinite_evaluation
-            @test (r.status, r.reason) == (:failure, expected)
-            @test r.nfev == where && r.success == false
-            fault === :message && @test r.message == "domain error"
             @test cbf.values + cbf.joint == r.nfev && cbf.derivatives + cbf.joint == r.ndev
-            if path === :separate && fault !== :inf_derivative
-                @test r.ndev == where - 1   # derivative not requested after a failed value
+            if fault === :message
+                @test (r.status, r.reason) == (:failure, :evaluation_failure)
+                @test r.nfev == where && r.success == false && r.message == "domain error"
+                path === :separate && @test r.ndev == where - 1
+            else
+                @test (r.status, r.reason) == (:success, :success)
+                @test r.nfev == r.ndev > where
+                @test all(isfinite, r.F_trial) && all(isfinite, r.D_trial)
+                @test all(check_wolfe_conditions(r, Fx, slopes, 1e-4, 0.1, true))
+                where == 1 && @test r.alpha < 4
             end
+        end
+    end
+
+    # Overflow beyond a step: F_2 = Inf for y > 3 (minimizers at 1 and 0.5); the
+    # search halves into the finite region.
+    over = (F, D, y, d) -> begin
+        quad(F, D, y, d)
+        if y[1] > 3
+            F === nothing || (F[2] = T(Inf))
+            D === nothing || (D[2] = T(Inf))
+        end
+        return nothing
+    end
+    for (path, alpha0) in ((:joint, 8), (:separate, 8), (:both, 1e6))
+        cb = Counted(over)
+        x, d = T[0], T[1]
+        Fx, slopes = base_data(quad, x, d, 2)
+        search = configure_linesearch(Wolfe(), value_cb(cb), x, Fx; capabilities(cb, path)...)
+        r = perform_linesearch!(search, x, d, Fx; slopes, alpha0)
+        @test (r.status, r.reason) == (:success, :success) && r.alpha <= 3
+        @test all(isfinite, r.F_trial) && r.nfev == r.ndev
+        @test cb.values + cb.joint == r.nfev && cb.derivatives + cb.joint == r.ndev
+        @test all(check_wolfe_conditions(r, Fx, slopes, 1e-4, 0.1, true))
+    end
+
+    # The inner search on a finite objective ignores nonfinite values of another one:
+    # same trials as with a huge finite value (the CGMOP code runs its inner search on
+    # one objective). F_1 violates the decrease at the first trial, so i_k = 1.
+    trials = Dict{Symbol,Vector{T}}()
+    for kind in (:inf, :huge)
+        seen = T[]
+        far = (F, D, y, d) -> begin
+            F === nothing || push!(seen, y[1])
+            quad(F, D, y, d)
+            if y[1] > 2
+                big = kind === :inf ? T(Inf) : floatmax(T) / 4
+                F === nothing || (F[2] = big)
+                D === nothing || (D[2] = big)
+            end
+            return nothing
+        end
+        cbk = Counted(far)
+        x, d = T[0], T[1]
+        Fx, slopes = base_data(quad, x, d, 2)
+        search = configure_linesearch(Wolfe(), value_cb(cbk), x, Fx; capabilities(cbk, :joint)...)
+        r = perform_linesearch!(search, x, d, Fx; slopes, alpha0 = 6)
+        @test r.status === :success && all(isfinite, r.F_trial)
+        trials[kind] = seen
+    end
+    @test trials[:inf] == trials[:huge] && length(trials[:inf]) > 2
+
+    # No finite step: from x = 0 the halving goes on until max_iters; from x = -1 until
+    # the point stops changing. Both fail with :nonfinite_evaluation.
+    for (x0, iters) in ((T(0), 5), (T(-1), 10_000))
+        nan = (F, D, y, d) -> begin
+            quad(F, D, y, d)
+            y[1] != x0 && (F === nothing || (F[2] = T(NaN)))
+            return nothing
+        end
+        cbn = Counted(nan)
+        x, d = T[x0], T[1]
+        Fx, slopes = base_data(quad, x, d, 2)
+        search = configure_linesearch(Wolfe(max_iters = iters), value_cb(cbn), x, Fx;
+                                      capabilities(cbn, :separate)...)
+        r = perform_linesearch!(search, x, d, Fx; slopes)
+        @test (r.status, r.reason) == (:failure, :nonfinite_evaluation)
+        @test r.message isa String && r.nfev == r.ndev
+        if iters == 5
+            @test r.iterations == 5 && r.nfev == 6
+        else
+            @test r.iterations < 100 && x[1] + (r.alpha / 2) * d[1] == x[1]
         end
     end
 

@@ -42,9 +42,10 @@ struct Plateau{T} end # descent until α = 1, then flat with a tiny positive slo
 
 "Drive one search; record the trial steps in `steps` (if given)."
 function mt_drive!(st::MT.MTState{T}, phi, stp::T, ftol, gtol, xtol, lo, hi, criterion;
-                   steps=nothing, limit=1000) where {T}
+                   steps=nothing, limit=1000, upper=0) where {T}
     f0, g0 = phi(zero(T))
-    stp = MT.mt_start!(st, stp, f0, g0, T(ftol), T(gtol), T(xtol), T(lo), T(hi), criterion)
+    stp = MT.mt_start!(st, stp, f0, g0, T(ftol), T(gtol), T(xtol), T(lo), T(hi), criterion,
+                       T(upper))
     status, n = :evaluate, 0
     f, g = f0, g0
     while status === :evaluate && n < limit
@@ -166,6 +167,29 @@ end
     @test status === :convergence && n > 1 && abs(g) <= T(0.2)
     @test MT.bracketed(st)
 
+    # :bounded (modified dcsrch of the CGMOP code): η g0 ≤ φ' ≤ upper. With
+    # upper = -η g0 it takes the same steps as :two_sided; with a larger upper it
+    # accepts the step with slope 0.8 that :two_sided (|φ'| ≤ 0.2) rejects.
+    for name in ("f1", "f2", "f3", "f4", "f5", "f6"), a0 in (1e-3, 1e-1, 10.0, 1e3)
+        phi = MTTestFunction{T}(name)
+        g0 = phi(zero(T))[2]
+        xtol = T === Float32 ? 1e-6 : 1e-10
+        two, bnd = T[], T[]
+        r2 = mt_drive!(st, phi, T(a0), 1e-3, 0.1, xtol, 0, 4 * max(1, a0), :two_sided; steps = two)
+        rb = mt_drive!(st, phi, T(a0), 1e-3, 0.1, xtol, 0, 4 * max(1, a0), :bounded;
+                       steps = bnd, upper = -T(0.1) * g0)
+        @test two == bnd && r2[1:2] == rb[1:2]
+        for upper in (zero(T), -T(0.5) * g0, T(Inf))
+            stp, status, n, f, g = mt_drive!(st, phi, T(a0), 1e-3, 0.1, xtol, 0, 4 * max(1, a0),
+                                             :bounded; upper)
+            status === :convergence && @test g >= T(0.1) * g0 && g <= upper
+        end
+    end
+    stp, status, n, _, g = mt_drive!(st, q, T(1.4), 1e-4, 0.1, 1e-10, 0, 10, :bounded; upper = 1)
+    @test (stp, status, n) == (T(1.4), :convergence, 1) && g ≈ T(0.8)
+    stp, status, n, _, g = mt_drive!(st, q, T(1.4), 1e-4, 0.1, 1e-10, 0, 10, :two_sided)
+    @test status === :convergence && n > 1
+
     # Warnings: the returned step is the last one evaluated.
     stp, status, n = mt_drive!(st, Linear{T}(), one(T), 1e-4, 0.1, 1e-10, 0, 10, :two_sided)
     @test (stp, status) == (T(10), :maximum_step) && !MT.bracketed(st)
@@ -193,6 +217,9 @@ end
     @test_throws ArgumentError MT.mt_start!(st, T(3), z, -o, o / 10, o / 2, z, z, T(2), :two_sided)
     @test_throws ArgumentError MT.mt_start!(st, o, z, -o, -o, o / 2, z, z, T(2), :two_sided)
     @test_throws ArgumentError MT.mt_start!(st, o, z, -o, o / 10, o / 2, z, z, T(2), :strong)
+    @test_throws ArgumentError MT.mt_start!(st, o, z, -o, o / 10, o / 2, z, z, T(2), :bounded, -o)
+    @test_throws ArgumentError MT.mt_start!(st, o, z, -o, o / 10, o / 2, z, z, T(2), :bounded,
+                                            T(NaN))
 end
 
 @testset "Moré–Thuente trial value selection ($T)" for T in (Float32, Float64)

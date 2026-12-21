@@ -54,7 +54,9 @@ captured inputs. Return `nothing` on completion or an `AbstractString` on
 failure; other returns raise `ArgumentError`, and exceptions propagate.
 
 Nonfinite values returned with `nothing` cause BackTracking to reject and halve
-the step if limits allow, and Wolfe to fail with `:nonfinite_evaluation`. Trial-point overflow can reach the evaluator: restrict
+the step if limits allow, and Wolfe to treat the step as too long and
+shorten it; Wolfe fails with `:nonfinite_evaluation` only if it finds no finite
+step. Trial-point overflow can reach the evaluator: restrict
 the domain or report failure if the evaluator requires finite points.
 
 ## Step limit

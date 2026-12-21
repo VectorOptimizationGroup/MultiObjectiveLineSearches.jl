@@ -42,13 +42,15 @@ given at preparation: `value_derivative!`, or `evaluate!` and `derivative!`
 | `max_iters` | `100` | Maximum number of outer iterations |
 | `max_inner_iters` | `100` | Maximum number of inner iterations in each outer iteration |
 | `xtol` | `1e-20` | Relative interval tolerance of the inner search |
+| `inner_upper` | `:inner` | Upper bound of the inner criterion with `condition = :strong`: `:inner` (``-\bar c_2\mathcal{D}(x,d(x))``) or `:outer` (``-c_2\mathcal{D}(x,d(x))``); see [Implementation notes](@ref wolfe-notes) |
 | `verbose` | `0` | `1` logs the final diagnostic with `@info` |
 
 [`configure_linesearch`](@ref) converts the options to the element type `T` and
 checks that ``0<c_1<c_2<1``, that `minstep`, `maxstep` and the initial step are
 finite with `0 <= minstep < maxstep` and `minstep <= initial_step.alpha <= maxstep`,
 that the initial step is positive, that `xtol` is finite and nonnegative, and
-that `max_iters` and `max_inner_iters` are nonnegative. Preparation without
+that `max_iters` and `max_inner_iters` are nonnegative, and that `inner_upper`
+is `:inner` or `:outer`. Preparation without
 `derivative!` or `value_derivative!` raises `ArgumentError`.
 
 Each execution takes
@@ -205,7 +207,7 @@ complete at `alpha`, and the sufficient decrease may fail except at
 | `:indistinguishable_point` | `:warning` | The next inner trial point repeats, in floating point, ``x`` or the point of an endpoint of the inner interval; the best step of the inner search is returned |
 | `:indistinguishable_point` | `:failure` | The first trial point, or the best step of the inner search, gives ``x`` itself; as in [BackTracking](@ref backtracking), the search ends without evaluating it |
 | `:evaluation_failure` | `:failure` | A callback returned an error message |
-| `:nonfinite_evaluation` | `:failure` | A value or directional derivative is `NaN` or infinite |
+| `:nonfinite_evaluation` | `:failure` | No step with finite values and directional derivatives was found: the step cannot be halved further, or a limit was reached at a nonfinite trial (see [Implementation notes](@ref wolfe-notes)) |
 | `:step_limit` | `:failure` | The per-call `maxstep` is zero or below `minstep`; nothing is evaluated |
 
 ## Counters
@@ -213,10 +215,9 @@ complete at `alpha`, and the sufficient decrease may fail except at
 `nfev` and `ndev` count calls to the vector callbacks: each call evaluates every
 objective and adds one. Each trial step is evaluated once, values and
 directional derivatives together, and the outer test reuses the values computed
-for the inner solver at the same step, so `nfev == ndev` on `:success` and
-`:warning`. On `:failure` with separate callbacks, an error from `evaluate!` or
-a nonfinite value ends the search before `derivative!` is called, and then
-`nfev == ndev + 1`. `iterations` counts
+for the inner solver at the same step, so `nfev == ndev`, also when a value is
+not finite. Only an error returned by `evaluate!` ends the search before
+`derivative!` is called, and then `nfev == ndev + 1`. `iterations` counts
 outer iterations and `inner_iterations` the inner iterations of all outer
 iterations (the columns outiter and initer of Table 1 of [LPP2019](@cite)).
 
@@ -314,7 +315,11 @@ Fortran 90 code LSVecOpt
 page; version of July 2018). The variant with the standard Wolfe conditions was
 modified to meet the BFGS methods of [PS2022](@cite) and [PS2024](@cite),
 following the versions of the code at <https://github.com/lfprudente/bfgsMOP>
-and <https://github.com/lfprudente/GlobalBFGS>.
+and <https://github.com/lfprudente/GlobalBFGS>. The option
+`inner_upper = :outer` and the treatment of nonfinite values follow the
+authors' code CGMOP (<https://github.com/lfprudente/CGMOP>, commit `c4dc1b6`;
+`lsvecopt.f90` and `morethuente.f`), with the departures listed in the
+[Implementation notes](@ref wolfe-notes).
 
 **Inner solver.** Reimplementation of the algorithm of J. J. Moré and
 D. J. Thuente, *Line search algorithms with guaranteed sufficient decrease*,
@@ -323,7 +328,7 @@ reference the routines `dcsrch`/`dcstep` of MINPACK-2 (Moré and Thuente, 1983;
 Averick, Carter and Moré, 1993),
 <https://ftp.mcs.anl.gov/pub/MINPACK-2/csrch/>.
 
-## Implementation notes
+## [Implementation notes](@id wolfe-notes)
 
 - **Strong and standard conditions.** [LPP2019](@cite) states the algorithm
   for the strong Wolfe conditions (9). The standard variant changes only the
@@ -340,7 +345,34 @@ Averick, Carter and Moré, 1993),
   bound of the inner criterion; [LPP2019](@cite), (12), uses ``\bar c_2``
   (``\bar\sigma``) on both sides. This implementation uses ``\bar c_2``, as in
   [LPP2019](@cite). In the standard variant, the inner criterion bounds the
-  derivative only from below.
+  derivative only from below. With `inner_upper = :outer`, the strong search
+  uses instead the criterion of the modified `dcsrch` of the authors' code
+  CGMOP for the conjugate gradient methods of [LPP2018](@cite)
+  (<https://github.com/lfprudente/CGMOP>, `morethuente.f`, lines 250–251),
+  ``\bar c_2\mathcal{D}(x,d(x))\leq\phi_{i_k}'(\alpha)\leq-c_2\mathcal{D}(x,d(x))``,
+  whose upper bound is that of the outer strong condition. Since
+  ``\bar c_2<c_2``, this inner criterion accepts more steps; the outer test is
+  the same. The finite termination of [LPP2019](@cite), Theorem 2, assumes the
+  two-sided conditions (12) with ``\bar c_2``.
+- **Nonfinite values.** [LPP2019](@cite) assumes finite objectives. A trial
+  step at which some value or directional derivative is `NaN` or infinite
+  violates the conditions: the first such objective, in the order of the outer
+  test, becomes a violator, so the step becomes ``\alpha_{\max}`` and the
+  search is bracketed. This follows the CGMOP code, where an infinite value
+  fails the test of sufficient decrease of `lsvecopt` and the inner search goes
+  on with the first violating objective alone, so infinite values of the other
+  objectives do not stop it. Two rules are ours: `NaN`, which passes that test
+  in the Fortran code, also violates it here; and when the value or the
+  derivative of the objective of the inner search is not finite, where the
+  interpolation of `dcstep` gives `NaN` and the Fortran code jumps to the
+  minimum step, the step is halved towards the best inner step ``\alpha_l``
+  (``0`` at the start of an outer iteration), as
+  [BackTracking](@ref backtracking) halves it, and the outer test runs at the
+  new step. The derivatives are evaluated even when a value is not finite. The
+  search fails with `:nonfinite_evaluation` when the halved step is not below
+  the current one or gives the point of ``\alpha_l``, or when it would end
+  with a warning at a nonfinite trial (`max_iters`, `max_inner_iters` or
+  another warning of the inner search).
 - **Coefficients.** A comment in LSVecOpt says that `gtol` must be less than
   `ftol`, while the code requires `ftol < gtol`. It appears to be a
   typographical error; we read it as ``c_1<c_2`` (``\rho<\sigma``), the
