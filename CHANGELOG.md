@@ -6,7 +6,9 @@ here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-18
+
+First registered release.
 
 ### Added
 
@@ -25,10 +27,6 @@ and releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   step. `:nonfinite_evaluation` now means that no finite step was found.
   Searches whose trials are all finite are unchanged. With separate callbacks,
   `derivative!` is now called also after a nonfinite value (`nfev == ndev`).
-
-## [0.1.0] - 2026-12-18
-
-First registered release.
 
 ### Changed
 
