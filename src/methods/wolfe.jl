@@ -25,8 +25,11 @@ the inner coefficient `c̄_2` on both sides (Lucambio Pérez and Prudente 2019,
 (12)); `:outer` accepts `c̄_2 𝒟 ≤ φ'_i(α) ≤ -c_2 𝒟`, the upper bound of the
 outer strong condition, as the modified `dcsrch` of the CGMOP code of
 Lucambio Pérez and Prudente (SIAM J. Optim. 2018; `morethuente.f`, lines
-250–251) does. With `condition = :standard` the inner criterion has no upper
-bound and `inner_upper` has no effect.
+250–251) does. Use `:outer` to reproduce the line search of the CGMOP code;
+the default follows LPP2019. Both choices return, on `:success`, a step that
+satisfies the strong Wolfe conditions above; only the path of the inner search
+changes. With `condition = :standard` the inner criterion has no upper bound
+and `inner_upper` has no effect.
 
 A trial step with a nonfinite value or directional derivative violates the
 conditions: it becomes the upper end of the search, as in the CGMOP code, and

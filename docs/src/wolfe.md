@@ -318,8 +318,8 @@ following the versions of the code at <https://github.com/lfprudente/bfgsMOP>
 and <https://github.com/lfprudente/GlobalBFGS>. The option
 `inner_upper = :outer` and the treatment of nonfinite values follow the
 authors' code CGMOP (<https://github.com/lfprudente/CGMOP>, commit `c4dc1b6`;
-`lsvecopt.f90` and `morethuente.f`), with the departures listed in the
-[Implementation notes](@ref wolfe-notes).
+`lsvecopt.f90` and `morethuente.f`), together with the rules of this
+implementation listed in the [Implementation notes](@ref wolfe-notes).
 
 **Inner solver.** Reimplementation of the algorithm of J. J. Moré and
 D. J. Thuente, *Line search algorithms with guaranteed sufficient decrease*,
@@ -352,7 +352,10 @@ Averick, Carter and Moré, 1993),
   ``\bar c_2\mathcal{D}(x,d(x))\leq\phi_{i_k}'(\alpha)\leq-c_2\mathcal{D}(x,d(x))``,
   whose upper bound is that of the outer strong condition. Since
   ``\bar c_2<c_2``, this inner criterion accepts more steps; the outer test is
-  the same. The finite termination of [LPP2019](@cite), Theorem 2, assumes the
+  the same. Use `:outer` to reproduce the line search of the CGMOP code; the
+  default follows [LPP2019](@cite). Both choices return, on `:success`, a step
+  that satisfies the strong Wolfe conditions (9); only the path of the inner
+  search changes. The finite termination of [LPP2019](@cite), Theorem 2, assumes the
   two-sided conditions (12) with ``\bar c_2``.
 - **Nonfinite values.** [LPP2019](@cite) assumes finite objectives. A trial
   step at which some value or directional derivative is `NaN` or infinite
@@ -361,11 +364,10 @@ Averick, Carter and Moré, 1993),
   search is bracketed. This follows the CGMOP code, where an infinite value
   fails the test of sufficient decrease of `lsvecopt` and the inner search goes
   on with the first violating objective alone, so infinite values of the other
-  objectives do not stop it. Two rules are ours: `NaN`, which passes that test
-  in the Fortran code, also violates it here; and when the value or the
-  derivative of the objective of the inner search is not finite, where the
-  interpolation of `dcstep` gives `NaN` and the Fortran code jumps to the
-  minimum step, the step is halved towards the best inner step ``\alpha_l``
+  objectives do not stop it. Two rules are specific to this implementation:
+  `NaN` also violates the test of sufficient decrease; and when the value or
+  the derivative of the objective of the inner search is not finite, the step
+  is halved towards the best inner step ``\alpha_l``
   (``0`` at the start of an outer iteration), as
   [BackTracking](@ref backtracking) halves it, and the outer test runs at the
   new step. The derivatives are evaluated even when a value is not finite. The
