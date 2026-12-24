@@ -13,16 +13,16 @@ First registered release.
 ### Added
 
 - `Wolfe(inner_upper = :outer)`: with `condition = :strong`, the inner
-  Moré–Thuente search accepts `c̄_2 𝒟 ≤ φ'(α) ≤ -c_2 𝒟`, the criterion of the
-  modified `dcsrch` of the CGMOP code of Lucambio Pérez and Prudente. The
-  default, `:inner` (`|φ'(α)| ≤ -c̄_2 𝒟`), is unchanged.
+  Moré–Thuente search accepts `c̄_2 𝒟 ≤ φ'(α) ≤ -c_2 𝒟`, with the upper bound
+  of the outer strong condition. The default, `:inner` (`|φ'(α)| ≤ -c̄_2 𝒟`),
+  is unchanged.
 
 ### Changed
 
 - `Wolfe`: a trial step with a nonfinite value or directional derivative no
   longer ends the search with `:nonfinite_evaluation`. The step violates the
-  conditions and becomes the upper end of the search, as in the CGMOP code; the
-  inner search goes on with the first violating objective, and when the values
+  conditions and becomes the upper end of the search; the inner search goes on
+  with the first violating objective, and when the values
   of that objective are not finite the step is halved towards the best inner
   step. `:nonfinite_evaluation` now means that no finite step was found.
   Searches whose trials are all finite are unchanged. With separate callbacks,

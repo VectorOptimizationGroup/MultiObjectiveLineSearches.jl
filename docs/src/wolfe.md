@@ -316,10 +316,9 @@ page; version of July 2018). The variant with the standard Wolfe conditions was
 modified to meet the BFGS methods of [PS2022](@cite) and [PS2024](@cite),
 following the versions of the code at <https://github.com/lfprudente/bfgsMOP>
 and <https://github.com/lfprudente/GlobalBFGS>. The option
-`inner_upper = :outer` and the treatment of nonfinite values follow the
-authors' code CGMOP (<https://github.com/lfprudente/CGMOP>, commit `c4dc1b6`;
-`lsvecopt.f90` and `morethuente.f`), together with the rules of this
-implementation listed in the [Implementation notes](@ref wolfe-notes).
+`inner_upper = :outer` and the treatment of nonfinite values are based on the
+authors' code CGMOP (<https://github.com/lfprudente/CGMOP>); the rules are
+listed in the [Implementation notes](@ref wolfe-notes).
 
 **Inner solver.** Reimplementation of the algorithm of J. J. Moré and
 D. J. Thuente, *Line search algorithms with guaranteed sufficient decrease*,
@@ -346,14 +345,11 @@ Averick, Carter and Moré, 1993),
   (``\bar\sigma``) on both sides. This implementation uses ``\bar c_2``, as in
   [LPP2019](@cite). In the standard variant, the inner criterion bounds the
   derivative only from below. With `inner_upper = :outer`, the strong search
-  uses instead the criterion of the modified `dcsrch` of the authors' code
-  CGMOP for the conjugate gradient methods of [LPP2018](@cite)
-  (<https://github.com/lfprudente/CGMOP>, `morethuente.f`, lines 250–251),
+  uses instead the criterion
   ``\bar c_2\mathcal{D}(x,d(x))\leq\phi_{i_k}'(\alpha)\leq-c_2\mathcal{D}(x,d(x))``,
   whose upper bound is that of the outer strong condition. Since
   ``\bar c_2<c_2``, this inner criterion accepts more steps; the outer test is
-  the same. Use `:outer` to reproduce the line search of the CGMOP code; the
-  default follows [LPP2019](@cite). Both choices return, on `:success`, a step
+  the same. The default follows [LPP2019](@cite). Both choices return, on `:success`, a step
   that satisfies the strong Wolfe conditions (9); only the path of the inner
   search changes. The finite termination of [LPP2019](@cite), Theorem 2, assumes the
   two-sided conditions (12) with ``\bar c_2``.
@@ -361,11 +357,9 @@ Averick, Carter and Moré, 1993),
   step at which some value or directional derivative is `NaN` or infinite
   violates the conditions: the first such objective, in the order of the outer
   test, becomes a violator, so the step becomes ``\alpha_{\max}`` and the
-  search is bracketed. This follows the CGMOP code, where an infinite value
-  fails the test of sufficient decrease of `lsvecopt` and the inner search goes
-  on with the first violating objective alone, so infinite values of the other
-  objectives do not stop it. Two rules are specific to this implementation:
-  `NaN` also violates the test of sufficient decrease; and when the value or
+  search is bracketed. The inner search goes on with the first violating
+  objective alone, so nonfinite values of the other objectives do not stop it.
+  `NaN` also violates the test of sufficient decrease. When the value or
   the derivative of the objective of the inner search is not finite, the step
   is halved towards the best inner step ``\alpha_l``
   (``0`` at the start of an outer iteration), as

@@ -72,8 +72,7 @@ Reset `st` for a search from φ(0) = `f0`, φ'(0) = `g0 < 0` with first trial
 `stp ∈ [stpmin, stpmax]`, and return `stp` (to be evaluated). Sufficient
 decrease is φ(α) ≤ f0 + ftol·α·g0. `criterion` is `:two_sided`
 (|φ'(α)| ≤ gtol·|g0|, MT (1.2)), `:lower_only` (φ'(α) ≥ gtol·g0) or `:bounded`
-(gtol·g0 ≤ φ'(α) ≤ `upper`, with `upper ≥ 0`: the modified `dcsrch` of the
-CGMOP code, `morethuente.f`, lines 250–251); `upper` is used only by `:bounded`.
+(gtol·g0 ≤ φ'(α) ≤ `upper`, with `upper ≥ 0`); `upper` is used only by `:bounded`.
 """
 function mt_start!(st::MTState{T}, stp::T, f0::T, g0::T, ftol::T, gtol::T, xtol::T,
                    stpmin::T, stpmax::T, criterion::Symbol,

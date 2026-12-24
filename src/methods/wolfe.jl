@@ -22,18 +22,15 @@ diagnostic.
 `inner_upper` sets the upper bound of the inner Moré–Thuente criterion with
 `condition = :strong`: `:inner` (default) accepts `|φ'_i(α)| ≤ -c̄_2 𝒟`, with
 the inner coefficient `c̄_2` on both sides (Lucambio Pérez and Prudente 2019,
-(12)); `:outer` accepts `c̄_2 𝒟 ≤ φ'_i(α) ≤ -c_2 𝒟`, the upper bound of the
-outer strong condition, as the modified `dcsrch` of the CGMOP code of
-Lucambio Pérez and Prudente (SIAM J. Optim. 2018; `morethuente.f`, lines
-250–251) does. Use `:outer` to reproduce the line search of the CGMOP code;
-the default follows LPP2019. Both choices return, on `:success`, a step that
-satisfies the strong Wolfe conditions above; only the path of the inner search
-changes. With `condition = :standard` the inner criterion has no upper bound
-and `inner_upper` has no effect.
+(12)); `:outer` accepts `c̄_2 𝒟 ≤ φ'_i(α) ≤ -c_2 𝒟`, with the upper bound of
+the outer strong condition. The default follows LPP2019. Both choices return,
+on `:success`, a step that satisfies the strong Wolfe conditions above; only
+the path of the inner search changes. With `condition = :standard` the inner
+criterion has no upper bound and `inner_upper` has no effect.
 
 A trial step with a nonfinite value or directional derivative violates the
-conditions: it becomes the upper end of the search, as in the CGMOP code, and
-the inner search goes on with the first violating objective; when the values
+conditions: it becomes the upper end of the search, and the inner search goes
+on with the first violating objective; when the values
 of that objective are not finite, the step is halved towards the best inner
 step. The search fails with `:nonfinite_evaluation` only when it cannot find a
 finite step (see the [Wolfe](@ref wolfe) page).
