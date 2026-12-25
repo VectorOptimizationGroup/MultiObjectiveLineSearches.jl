@@ -19,6 +19,21 @@ Moré–Thuente search on one objective at a time.
 relative interval tolerance of the inner search. `verbose=1` logs the final
 diagnostic.
 
+`condition = :tolerance` replaces the second condition by
+`c_2 𝒟 ≤ max_i φ'_i(α) ≤ ε`, where `ε ≥ 0` is given at each search by the
+keyword `upper_tol` of [`perform_linesearch!`](@ref) (default `Inf`). This is
+condition (2.6) of Lucambio Pérez and Prudente (2026) and (21b) of Gonçalves
+and Prudente (2020). With `ε = Inf` it is the standard condition and with
+`ε = -c_2 𝒟` the strong one. Those references prove that steps satisfying the
+condition exist for every `ε ≥ 0`, and point to the algorithm of Lucambio
+Pérez and Prudente (2019) as a basis for computing them. The finite
+termination proved in that article refers to the strong condition. This
+implementation runs the same algorithm for the three conditions and changes
+only the upper bound of the curvature test; the iteration limits are the
+safeguard, and a search that reaches them ends with a warning and returns the
+last step. The smaller `ε`, the more evaluations the search tends to use.
+Negative values of `ε` are not accepted.
+
 `inner_upper` sets the upper bound of the inner Moré–Thuente criterion with
 `condition = :strong`: `:inner` (default) accepts `|φ'_i(α)| ≤ -c̄_2 𝒟`, with
 the inner coefficient `c̄_2` on both sides (Lucambio Pérez and Prudente 2019,
@@ -26,7 +41,9 @@ the inner coefficient `c̄_2` on both sides (Lucambio Pérez and Prudente 2019,
 the outer strong condition. The default follows LPP2019. Both choices return,
 on `:success`, a step that satisfies the strong Wolfe conditions above; only
 the path of the inner search changes. With `condition = :standard` the inner
-criterion has no upper bound and `inner_upper` has no effect.
+criterion has no upper bound and `inner_upper` has no effect. With
+`condition = :tolerance`, the inner criterion is `c̄_2 𝒟 ≤ φ'_i(α) ≤ ε̄`:
+`:inner` uses the upper bound `ε̄ = (c̄_2/c_2) ε` and `:outer` uses `ε̄ = ε`.
 
 A trial step with a nonfinite value or directional derivative violates the
 conditions: it becomes the upper end of the search, and the inner search goes
@@ -66,7 +83,8 @@ end
 
 struct WolfeParams{T<:AbstractFloat}
     strong::Bool
-    outer_upper::Bool   # inner criterion bounded above by -c_2 𝒟 (inner_upper = :outer)
+    tolerance::Bool     # curvature bounded above by the call's upper_tol (condition = :tolerance)
+    outer_upper::Bool   # inner criterion bounded above by the outer bound (inner_upper = :outer)
     c_1::T
     c_2::T
     inner_c_1::T   # ρ̄ = min(1.1ρ, 0.75ρ + 0.25σ)
@@ -103,7 +121,8 @@ function configure_linesearch(spec::Wolfe, evaluate!::E, x::AbstractVector,
     derivative! === nothing && value_derivative! === nothing &&
         throw(ArgumentError("Wolfe requires derivative! or value_derivative!"))
     spec.condition === :strong || spec.condition === :standard ||
-        throw(ArgumentError("condition must be :strong or :standard"))
+        spec.condition === :tolerance ||
+        throw(ArgumentError("condition must be :strong, :standard or :tolerance"))
     spec.inner_upper === :inner || spec.inner_upper === :outer ||
         throw(ArgumentError("inner_upper must be :inner or :outer"))
     spec.max_iters >= 0 && spec.max_inner_iters >= 0 ||
@@ -119,8 +138,8 @@ function configure_linesearch(spec::Wolfe, evaluate!::E, x::AbstractVector,
         throw(ArgumentError("xtol must be finite and nonnegative after conversion"))
     inner_c_1 = min(T(1.1) * c_1, T(0.75) * c_1 + T(0.25) * c_2)
     inner_c_2 = max(T(0.9) * c_2, T(0.25) * c_1 + T(0.75) * c_2)
-    options = WolfeParams(spec.condition === :strong, spec.inner_upper === :outer,
-                          c_1, c_2, inner_c_1, inner_c_2,
+    options = WolfeParams(spec.condition === :strong, spec.condition === :tolerance,
+                          spec.inner_upper === :outer, c_1, c_2, inner_c_1, inner_c_2,
                           InitialStatic(alpha), lo, hi, spec.max_iters,
                           spec.max_inner_iters, xtol, spec.verbose)
     x_trial, F_trial, D_trial = similar(x), similar(Fx), similar(Fx)
@@ -189,6 +208,33 @@ end
 _wolfe_initial_step(::Type, options, alpha0) =
     throw(ArgumentError("alpha0 must be nothing or a real number"))
 
+# Upper bound of max_i φ'_i(α) in the outer test: -c_2 𝒟 (strong), Inf (standard)
+# or the call's `upper_tol` (tolerance; Inf when omitted).
+_wolfe_upper(options, curvature::T, ::Nothing) where {T} =
+    options.strong ? curvature : T(Inf)
+
+function _wolfe_upper(options, ::T, upper_tol::Real) where {T}
+    options.tolerance ||
+        throw(ArgumentError("upper_tol requires condition = :tolerance"))
+    upper = T(upper_tol)
+    upper_tol >= zero(upper_tol) && upper >= zero(T) ||
+        throw(ArgumentError("upper_tol must be nonnegative"))
+    return upper
+end
+
+_wolfe_upper(options, curvature, upper_tol) =
+    throw(ArgumentError("upper_tol must be nothing or a real number"))
+
+# Upper bound of the inner criterion with condition = :tolerance: `upper` itself
+# (inner_upper = :outer) or (c̄_2/c_2) `upper` (:inner), written so that the bound
+# -c_2 𝒟 of the strong condition gives -c̄_2 𝒟 exactly. Never above `upper`, also
+# when the quotient overflows or is undefined.
+@inline function _wolfe_inner_upper(options, theta::T, curvature::T, upper::T) where {T}
+    options.outer_upper && return upper
+    inner = (-options.inner_c_2 * theta) * (upper / curvature)
+    return inner <= upper ? inner : upper
+end
+
 @inline function _callback_message(message, name)
     message === nothing && return nothing
     message isa AbstractString || throw(ArgumentError("$name must return nothing or an error message"))
@@ -240,15 +286,16 @@ end
            _same_point(x, d, alpha, inner.other)
 end
 
-# Outer test at the evaluated trial (P (9) and (11)). Sufficient decrease is
+# Outer test at the evaluated trial (P (9) and (11)), with the curvature
+# condition written as lower ≤ max_i φ'_i(α) ≤ upper: lower = c_2 𝒟, and upper =
+# -c_2 𝒟 (strong), Inf (standard) or the call's tolerance. Sufficient decrease is
 # tested for every objective before the curvature; the first violator in
 # increasing index order is returned (0 if none), as in LSVecOpt (V9 (a)). A
 # nonfinite value violates the sufficient decrease and a nonfinite directional
 # derivative the curvature condition (also in the standard variant), so a
 # nonfinite trial never converges and always has a violator.
-@inline function _wolfe_test(search, Fx, alpha::T, decrease::T, curvature::T) where {T}
+@inline function _wolfe_test(search, Fx, alpha::T, decrease::T, lower::T, upper::T) where {T}
     F, D = search.F_trial, search.D_trial
-    strong = search.options.strong
     violator = 0
     for i in eachindex(Fx)
         if !(isfinite(F[i]) && F[i] <= Fx[i] + alpha * decrease)
@@ -258,15 +305,14 @@ end
     end
     if violator == 0
         for i in eachindex(D)
-            if !isfinite(D[i]) || (strong && D[i] > curvature)
+            if !isfinite(D[i]) || D[i] > upper
                 violator = i
                 break
             end
         end
     end
     largest = maximum(D)
-    curvature_ok = strong ? abs(largest) <= curvature : largest >= -curvature
-    return violator, violator == 0 && curvature_ok
+    return violator, violator == 0 && lower <= largest <= upper
 end
 
 @inline function _wolfe_finish(search, status, alpha, reason, message, nfev, ndev,
@@ -304,7 +350,8 @@ const _WOLFE_NONFINITE = "No trial step with finite values and directional deriv
 end
 
 """
-    perform_linesearch!(search::PreparedWolfe, x, d, Fx; slopes, maxstep=Inf, alpha0=nothing)
+    perform_linesearch!(search::PreparedWolfe, x, d, Fx; slopes, maxstep=Inf, alpha0=nothing,
+                        upper_tol=nothing)
 
 Run the multiobjective Wolfe search from `x` along `d`. `slopes` holds the
 directional derivatives of the objectives at `x` (finite, with negative
@@ -312,6 +359,12 @@ maximum `𝒟`). `alpha0` replaces the configured initial step for this call and
 must lie in `[minstep, maxstep]` and be positive. The effective maximum step is
 the smaller of the configured `maxstep` and the call's `maxstep`; a call bound
 below `minstep`, or zero, returns `:step_limit` without evaluation.
+
+With `condition = :tolerance`, `upper_tol` is the upper bound `ε` of the
+curvature condition `c_2 𝒟 ≤ max_i φ'_i(α) ≤ ε` for this call: a nonnegative
+number after conversion to the element type, `0` and `Inf` included; omitted
+or `nothing`, it is `Inf`. A negative or `NaN` value raises `ArgumentError`,
+and so does `upper_tol` with another condition.
 
 Returns `:success` when the condition holds; warnings (`:maximum_step`,
 `:minimum_step`, `:rounding_errors`, `:interval_tolerance`, `:max_iterations`,
@@ -329,10 +382,13 @@ first trial) does not change `x`.
 See [`Wolfe`](@ref) for the conditions and [Termination](@ref) for the reasons.
 """
 function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::AbstractVector,
-                             Fx::AbstractVector; slopes, maxstep=Inf, alpha0=nothing) where {T}
+                             Fx::AbstractVector; slopes, maxstep=Inf, alpha0=nothing,
+                             upper_tol=nothing) where {T}
     options = search.options
     theta = _validate_wolfe_inputs(T, search, x, d, Fx, slopes)
     initial = _wolfe_initial_step(T, options, alpha0)
+    curvature = -options.c_2 * theta      # -σΘ > 0
+    upper = _wolfe_upper(options, curvature, upper_tol)
     limit = _step_limit(T, maxstep)
     if limit < options.minstep || iszero(limit)
         return _wolfe_finish(search, :failure, limit, :step_limit,
@@ -341,8 +397,12 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
     alpha_max = min(options.maxstep, limit)
     alpha = min(initial, alpha_max)
     decrease = options.c_1 * theta        # slope of the sufficient-decrease line
-    curvature = -options.c_2 * theta      # -σΘ > 0
-    criterion = !options.strong ? :lower_only : options.outer_upper ? :bounded : :two_sided
+    lower = -curvature                    # σΘ: lower bound of the curvature condition
+    # Inner criterion and its upper bound (used only by :bounded).
+    criterion = options.tolerance ? :bounded : !options.strong ? :lower_only :
+                options.outer_upper ? :bounded : :two_sided
+    inner_upper = options.tolerance ? _wolfe_inner_upper(options, theta, curvature, upper) :
+                  curvature
     F_trial, D_trial = search.F_trial, search.D_trial
     nfev = ndev = iterations = inner_total = 0
 
@@ -359,7 +419,7 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
     reason === :evaluation_failure &&
         return _wolfe_finish(search, :failure, alpha, reason, message, nfev, ndev, 0, 0)
     finite = reason === :ok   # whether the buffers at alpha are finite
-    violator, converged = _wolfe_test(search, Fx, alpha, decrease, curvature)
+    violator, converged = _wolfe_test(search, Fx, alpha, decrease, lower, upper)
     is_bracketed = false
     if violator != 0
         ind, is_bracketed, alpha_max = violator, true, alpha
@@ -392,7 +452,7 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
         iterations += 1
         inner = search.inner
         mt_start!(inner, alpha, Fx[ind], theta, options.inner_c_1, options.inner_c_2,
-                  options.xtol, options.minstep, alpha_max, criterion, curvature)
+                  options.xtol, options.minstep, alpha_max, criterion, inner_upper)
         steps = 0
         while true
             if steps >= options.max_inner_iters
@@ -452,7 +512,7 @@ function perform_linesearch!(search::PreparedWolfe{T}, x::AbstractVector, d::Abs
 
         converged = false
         if inner_status in (:evaluate, :convergence, :maximum_step)
-            violator, converged = _wolfe_test(search, Fx, alpha, decrease, curvature)
+            violator, converged = _wolfe_test(search, Fx, alpha, decrease, lower, upper)
             if violator != 0
                 ind, is_bracketed, alpha_max = violator, true, alpha
             end
