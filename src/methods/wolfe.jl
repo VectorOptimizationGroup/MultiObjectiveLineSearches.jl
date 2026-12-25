@@ -24,14 +24,14 @@ diagnostic.
 keyword `upper_tol` of [`perform_linesearch!`](@ref) (default `Inf`). This is
 condition (2.6) of Lucambio Pérez and Prudente (2026) and (21b) of Gonçalves
 and Prudente (2020). With `ε = Inf` it is the standard condition and with
-`ε = -c_2 𝒟` the strong one. Those references prove that steps satisfying the
-condition exist for every `ε ≥ 0`, and point to the algorithm of Lucambio
-Pérez and Prudente (2019) as a basis for computing them. The finite
-termination proved in that article refers to the strong condition. This
-implementation runs the same algorithm for the three conditions and changes
-only the upper bound of the curvature test; the iteration limits are the
-safeguard, and a search that reaches them ends with a warning and returns the
-last step. The smaller `ε`, the more evaluations the search tends to use.
+`ε = -c_2 𝒟` the strong one. These references prove that, for every `ε ≥ 0`,
+there are steps that satisfy the condition, and they point to the algorithm of
+Lucambio Pérez and Prudente (2019) as a basis for computing them. The finite
+termination proved in that article refers to the strong condition. In this
+implementation the algorithm is the same as for the other two conditions and
+only the upper bound of the curvature test changes. The iteration limits are
+the safeguard, and a search that reaches them ends with a warning and returns
+the last step. The smaller `ε`, the more evaluations the search tends to use.
 Negative values of `ε` are not accepted.
 
 `inner_upper` sets the upper bound of the inner Moré–Thuente criterion with

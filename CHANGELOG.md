@@ -12,6 +12,16 @@ First registered release.
 
 ### Added
 
+- `Wolfe(condition = :tolerance)`: Wolfe conditions with an upper tolerance on
+  the curvature, `c_2 𝒟 ≤ max_i φ'_i(α) ≤ ε`, where `ε ≥ 0` is given at each
+  search by the new keyword `upper_tol` of `perform_linesearch!` (`Inf` when
+  omitted). It is condition (2.6) of Lucambio Pérez and Prudente (2026) and
+  (21b) of Gonçalves and Prudente (2020); `ε = Inf` gives the standard
+  condition and `ε = -c_2 𝒟` the strong one. `inner_upper` sets the upper bound
+  of the inner criterion: `(c̄_2/c_2) ε` (`:inner`, default) or `ε` (`:outer`).
+  A negative or `NaN` `upper_tol`, or `upper_tol` with another condition,
+  raises `ArgumentError`. `:strong` and `:standard` searches are unchanged.
+
 - `Wolfe(inner_upper = :outer)`: with `condition = :strong`, the inner
   Moré–Thuente search accepts `c̄_2 𝒟 ≤ φ'(α) ≤ -c_2 𝒟`, with the upper bound
   of the outer strong condition. The default, `:inner` (`|φ'(α)| ≤ -c̄_2 𝒟`),

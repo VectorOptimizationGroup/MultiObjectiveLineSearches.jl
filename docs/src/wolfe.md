@@ -4,7 +4,8 @@
 multiobjective Wolfe conditions, with the algorithm of
 [Lucambio Pérez](https://orcid.org/0000-0001-8755-285X) and [Prudente](https://orcid.org/0000-0003-1098-4317) [LPP2019](@cite): an outer loop over the objectives and an inner
 Moré–Thuente search on one objective at a time. It offers the strong
-conditions of that algorithm (default) and the standard conditions.
+conditions of that algorithm (default), the standard conditions and the
+conditions with an upper tolerance on the curvature, given at each search.
 
 ## Overview
 
@@ -33,7 +34,7 @@ given at preparation: `value_derivative!`, or `evaluate!` and `derivative!`
 
 | Option | Default | Meaning |
 |:---|:---|:---|
-| `condition` | `:strong` | `:strong` or `:standard` Wolfe conditions |
+| `condition` | `:strong` | `:strong`, `:standard` or `:tolerance`; see [Wolfe conditions](@ref wolfe-conditions) |
 | `c_1` | `1e-4` | Sufficient decrease coefficient |
 | `c_2` | `0.1` | Curvature coefficient |
 | `initial_step` | `InitialStatic(alpha=1.0)` | First trial step of each search |
@@ -42,21 +43,22 @@ given at preparation: `value_derivative!`, or `evaluate!` and `derivative!`
 | `max_iters` | `100` | Maximum number of outer iterations |
 | `max_inner_iters` | `100` | Maximum number of inner iterations in each outer iteration |
 | `xtol` | `1e-20` | Relative interval tolerance of the inner search |
-| `inner_upper` | `:inner` | Upper bound of the inner criterion with `condition = :strong`: `:inner` (``-\bar c_2\mathcal{D}(x,d(x))``) or `:outer` (``-c_2\mathcal{D}(x,d(x))``); see [Implementation notes](@ref wolfe-notes) |
+| `inner_upper` | `:inner` | Upper bound of the inner criterion. With `condition = :strong`: `:inner` (``-\bar c_2\mathcal{D}(x,d(x))``) or `:outer` (``-c_2\mathcal{D}(x,d(x))``). With `condition = :tolerance`: `:inner` (``(\bar c_2/c_2)\varepsilon``) or `:outer` (``\varepsilon``). See [Implementation notes](@ref wolfe-notes) |
 | `verbose` | `0` | `1` logs the final diagnostic with `@info` |
 
 [`configure_linesearch`](@ref) converts the options to the element type `T` and
 checks that ``0<c_1<c_2<1``, that `minstep`, `maxstep` and the initial step are
 finite with `0 <= minstep < maxstep` and `minstep <= initial_step.alpha <= maxstep`,
 that the initial step is positive, that `xtol` is finite and nonnegative, and
-that `max_iters` and `max_inner_iters` are nonnegative, and that `inner_upper`
+that `max_iters` and `max_inner_iters` are nonnegative, that `condition` is
+`:strong`, `:standard` or `:tolerance`, and that `inner_upper`
 is `:inner` or `:outer`. Preparation without
 `derivative!` or `value_derivative!` raises `ArgumentError`.
 
 Each execution takes
 
 ```julia
-perform_linesearch!(search, x, d, Fx; slopes, maxstep=Inf, alpha0=nothing)
+perform_linesearch!(search, x, d, Fx; slopes, maxstep=Inf, alpha0=nothing, upper_tol=nothing)
 ```
 
 `slopes` must be finite with a negative maximum, otherwise `ArgumentError` is
@@ -67,6 +69,12 @@ positive and in `[minstep, maxstep]` after conversion. The search uses
 `:step_limit` without evaluation. The initial trial is the smaller of the
 initial step and ``\alpha_{\max}``. There is no `factor` or `reference`
 keyword.
+
+With `condition = :tolerance`, `upper_tol` is the upper bound ``\varepsilon``
+of the curvature condition for one execution. It must be nonnegative after
+conversion to `T`. The values `0` and `Inf` are accepted, and the bound is
+`Inf` when `upper_tol` is omitted or `nothing`. A negative or `NaN` value
+raises `ArgumentError`, and so does `upper_tol` with another condition.
 
 ## [Wolfe conditions](@id wolfe-conditions)
 
@@ -120,6 +128,29 @@ interval (red), with the steps where the maximum lies above
   <img src="../assets/wolfe.svg" alt="Two objectives along a direction, the maximum of their derivatives, and the steps that satisfy the standard and strong Wolfe conditions" style="width: 100%;">
 </figure>
 ```
+
+With `condition = :tolerance`, the curvature condition is replaced by
+
+```math
+c_2\mathcal{D}(x,d(x))\leq\max_{1\leq i\leq m}\phi_i'(\alpha)\leq\varepsilon,
+```
+
+where ``\varepsilon\geq0`` is given at each search (`upper_tol`). It is
+condition (2.6) of Lucambio Pérez and Prudente [LPP2026](@cite) and condition
+(21b) of Gonçalves and Prudente [GP2020](@cite). With ``\varepsilon=+\infty``
+it coincides with the standard condition and with
+``\varepsilon=-c_2\mathcal{D}(x,d(x))``, with the strong one.
+
+These references prove that, for every ``\varepsilon\geq0``, there are steps
+that satisfy the condition, and they point to the algorithm of
+[LPP2019](@cite) as a basis for computing them. The finite termination proved
+in [LPP2019](@cite) refers to the strong condition. In this implementation the
+algorithm is the same as for the other two conditions and only the upper bound
+of the curvature test changes. The iteration limits are the safeguard, and a
+search that reaches them ends with a warning and returns the last step.
+
+The smaller ``\varepsilon``, the more evaluations the search tends to use.
+Negative values of ``\varepsilon`` are not accepted.
 
 The coefficients have different names in the sources:
 
@@ -184,7 +215,12 @@ capped at ``\alpha_{\max}``. The range with the factors 1.1 and 4 that
 steps without bracketing, which `Wolfe` does not take.
 With `condition = :strong`, it stops when both conditions (12) hold. With
 `condition = :standard`, the bound on the derivative is one-sided,
-``\phi_{i_k}'(\alpha)\geq\bar c_2\mathcal{D}(x,d(x))``.
+``\phi_{i_k}'(\alpha)\geq\bar c_2\mathcal{D}(x,d(x))``. With
+`condition = :tolerance`, condition (11) reads
+``\phi_i'(\alpha_k)>\varepsilon`` and the bound on the derivative is
+``\bar c_2\mathcal{D}(x,d(x))\leq\phi_{i_k}'(\alpha)\leq\bar\varepsilon``,
+where ``\bar\varepsilon`` is ``(\bar c_2/c_2)\varepsilon`` with
+`inner_upper = :inner` and ``\varepsilon`` with `inner_upper = :outer`.
 
 ## Termination
 
@@ -298,6 +334,27 @@ julia> round.(result.D_trial; digits = 2)
  10.47
 ```
 
+With `condition = :tolerance` and no `upper_tol`, the search is the standard
+one. A bound given at the call limits the largest derivative at the step:
+
+```jldoctest wolfe_usage
+julia> bounded = configure_linesearch(Wolfe(condition = :tolerance), objectives!, x, Fx;
+                                      derivative! = directional!);
+
+julia> result = perform_linesearch!(bounded, x, d, Fx; slopes, alpha0 = 3.0);
+
+julia> (result.status, round(result.alpha; digits = 4), result.iterations)
+(:success, 1.8997, 1)
+
+julia> result = perform_linesearch!(bounded, x, d, Fx; slopes, alpha0 = 3.0, upper_tol = 1.0);
+
+julia> (result.status, round(result.alpha; digits = 4))
+(:success, 1.5974)
+
+julia> 0.1 * maximum(slopes) <= maximum(result.D_trial) <= 1.0
+true
+```
+
 On success, copy `result.x_trial` and `result.F_trial` (and `result.D_trial`,
 if the consumer needs the derivatives) before the next call; see
 [Using a line search](@ref).
@@ -315,7 +372,8 @@ Fortran 90 code LSVecOpt
 page; version of July 2018). The variant with the standard Wolfe conditions was
 modified to meet the BFGS methods of [PS2022](@cite) and [PS2024](@cite),
 following the versions of the code at <https://github.com/lfprudente/bfgsMOP>
-and <https://github.com/lfprudente/GlobalBFGS>. The option
+and <https://github.com/lfprudente/GlobalBFGS>. The conditions with an upper
+tolerance are those of [GP2020](@cite) and [LPP2026](@cite). The option
 `inner_upper = :outer` and the treatment of nonfinite values are based on the
 authors' code CGMOP (<https://github.com/lfprudente/CGMOP>); the rules are
 listed in the [Implementation notes](@ref wolfe-notes).
@@ -353,6 +411,20 @@ Averick, Carter and Moré, 1993),
   that satisfies the strong Wolfe conditions (9); only the path of the inner
   search changes. The finite termination of [LPP2019](@cite), Theorem 2, assumes the
   two-sided conditions (12) with ``\bar c_2``.
+- **Upper tolerance.** With `condition = :tolerance`, the bound
+  ``\varepsilon`` of the call replaces ``-c_2\mathcal{D}(x,d(x))`` as the upper
+  bound of the outer curvature test and of condition (11). With
+  `inner_upper = :inner`, the inner criterion uses the upper bound
+  ``(\bar c_2/c_2)\varepsilon``, and with `:outer` it uses ``\varepsilon``. The
+  first keeps, between the inner and the outer upper bounds, the ratio
+  ``\bar c_2/c_2`` of the strong search, and it equals the inner bound of the
+  strong search when ``\varepsilon=-c_2\mathcal{D}(x,d(x))``. The finite
+  termination proved in [LPP2019](@cite) refers to the strong condition, and
+  `max_iters` and `max_inner_iters` are safeguards. With ``\varepsilon`` equal
+  or close to zero, the inner criterion accepts only derivatives on one side
+  of zero. A search whose trial steps approach a minimizer of
+  ``\phi_{i_k}`` from the side of the positive derivatives may end with the
+  warning `:rounding_errors`.
 - **Nonfinite values.** [LPP2019](@cite) assumes finite objectives. A trial
   step at which some value or directional derivative is `NaN` or infinite
   violates the conditions: the first such objective, in the order of the outer

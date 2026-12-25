@@ -43,7 +43,8 @@ no history between calls.
 
 Wolfe takes `x`, `d` and `Fx` as above, `slopes` with the directional
 derivatives at `x` (finite, with a negative maximum), and the optional
-`maxstep` and `alpha0`; it has no `factor` or `reference`. It needs a derivative
+`maxstep`, `alpha0` and, with `condition = :tolerance`, `upper_tol`; it has no
+`factor` or `reference`. It needs a derivative
 callback at preparation and keeps no history between calls; see
 [Wolfe](@ref wolfe).
 
