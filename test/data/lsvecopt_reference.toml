@@ -2,8 +2,7 @@
 #
 # Gerado por driver próprio a partir do LSVecOpt (GPL) / MINPACK-2;
 # nenhum código copiado. Arquivo de dados numéricos (referência de teste),
-# sem texto de código das fontes. Receita, driver e conferência com os papers:
-# MultiObjectiveLineSearches.jl/ResearchMemory (KNOW-005 e log da F2, 2026-12-09).
+# sem texto de código das fontes.
 #
 # Fontes (SHA-256):
 #   LSVecOpt.tar.gz                1d2beb4d4367255ac843b0cf98d3b38eeafb8cdf432a730cbd9ba9e60b83a7ce
@@ -24,7 +23,7 @@
 # Problemas numerados como na Tabela 1 de P; funcoes = letras da Fig. 2 na ordem passada ao Fortran
 #   (a ordem define a varredura de i_k); escala = fator aplicado a phi_i e phi_i'.
 # Configuração dos problemas 3 e 5 (ordem e escala) escolhida por reproduzir a Tabela 1;
-#   o paper não a fixa e o myproblem.f90 de O não traz esses problemas (ver KNOW-005).
+#   o paper não a fixa e o myproblem.f90 de O não traz esses problemas.
 # nfev_fortran/ngev_fortran: contadores do Fortran, por objetivo (cada phi_i ou phi_i' conta 1).
 # nfev_vetor/ngev_vetor: conversão para a convenção do pacote (Q1: uma avaliação = vetor F
 #   inteiro / JF*d inteiro) = número de pontos de teste distintos (bit a bit) em que o Fortran

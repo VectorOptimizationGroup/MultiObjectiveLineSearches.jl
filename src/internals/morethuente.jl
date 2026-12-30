@@ -5,8 +5,8 @@
 # search algorithm and updating rules (§2), switch from ψ to φ (§3), trial value
 # selection, cases 1–4 (§4), extrapolation (2.2) with δ ∈ [1.1, 4], (2.5) and
 # bisection with factor 0.66. Behavior not fixed by the paper follows the
-# MINPACK-2 routines `dcsrch`/`dcstep` (consulted for behavior only; see
-# FEAT-003 F3 in the package research memory): first extrapolation range
+# MINPACK-2 routines `dcsrch`/`dcstep` (consulted for behavior only):
+# first extrapolation range
 # [0, 5α₀], initial interval widths, ψ only while a lower but not sufficiently
 # low value is found, case 3 and 4 choices before bracketing, and the order of
 # the termination tests.

@@ -290,7 +290,7 @@ end
 # condition written as lower ≤ max_i φ'_i(α) ≤ upper: lower = c_2 𝒟, and upper =
 # -c_2 𝒟 (strong), Inf (standard) or the call's tolerance. Sufficient decrease is
 # tested for every objective before the curvature; the first violator in
-# increasing index order is returned (0 if none), as in LSVecOpt (V9 (a)). A
+# increasing index order is returned (0 if none), as in LSVecOpt. A
 # nonfinite value violates the sufficient decrease and a nonfinite directional
 # derivative the curvature condition (also in the standard variant), so a
 # nonfinite trial never converges and always has a violator.

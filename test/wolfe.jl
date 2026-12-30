@@ -361,7 +361,7 @@ end
 
     # Callback failure and nonfinite output, at the first trial and inside the inner search.
     # A message fails at once; a nonfinite value or slope makes the trial too long and
-    # the search recovers with a shorter finite step (G4-2).
+    # the search recovers with a shorter finite step.
     for (where, path) in ((1, :joint), (3, :joint), (1, :separate), (3, :separate))
         for fault in (:message, :nan_value, :inf_derivative)
             calls = Ref(0)

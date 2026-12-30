@@ -1,28 +1,28 @@
-# F5 sanity check of `Wolfe` against the Fortran references in
+# Sanity check of `Wolfe` against the Fortran references in
 # test/data/lsvecopt_reference.toml (LSVecOpt for the strong variant, the bfgsMOP
 # copy for the standard one). test/wolfe.jl already compares the 80 cases without
 # quadratics with rtol 1e-6; here the strong variant is held to rtol 1e-10 and
 # the standard variant is compared only where the bfgsMOP scan order of the
-# objectives equals the LSVecOpt one (V9); elsewhere only the conditions.
-# P2 and P6 with informed quadratics are out of scope (E5) and not compared.
+# objectives equals the LSVecOpt one; elsewhere only the conditions.
+# P2 and P6 with informed quadratics are out of scope and not compared.
 
 const _MLS = MultiObjectiveLineSearches
 
-# Cases whose path differs from the Fortran one, by id, with tolerance and reason
-# (recorded in the F5 log). Empty: every strong case matches with rtol 1e-10.
+# Cases whose path differs from the Fortran one, by id, with tolerance and reason.
+# Empty: every strong case matches with rtol 1e-10.
 const SANITY_PATH_EXCEPTIONS = Dict{String,Tuple{Float64,String}}()
 
 # Standard-variant cases where the bfgsMOP scan order differs from the LSVecOpt
-# one at some outer test (V9; list in the F5 log): only the conditions are checked.
+# one at some outer test: only the conditions are checked.
 const SANITY_STANDARD_OTHER_ORDER = Set("P_padrao-" .* ["P4-a0=0.001", "P5-a0=0.001",
     "P7-a0=0.001", "P7-a0=0.3", "P7-a0=1.5", "P9-a0=0.001", "P9-a0=0.18", "P10-a0=0.001"])
 
 # Outer loop of the Wolfe search on a LineProblem, with the scan order of the
-# objectives as a parameter, used only to classify the cases by order (V9).
+# objectives as a parameter, used only to classify the cases by order.
 # `order = :lsvecopt`: increasing indices. `order = :bfgsmop`: after an inner
 # search left without convergence (task FG), the working index is tested first
-# and swapped with the first index; after inner convergence it is skipped
-# (KNOW-004 (d), "Ordem de varredura"). Returns the working index of each outer
+# and swapped with the first index; after inner convergence it is skipped.
+# Returns the working index of each outer
 # iteration and whether the two orders differ at some outer test.
 function scan_path(p::LineProblem{Float64}, rho, sigma, alpha0, alpha_max, strong, order)
     m = length(p.letters)
@@ -99,12 +99,12 @@ function run_reference_case(c)
     return r, Fx, slopes
 end
 
-@testset "F5: sanity against LSVecOpt and bfgsMOP" begin
+@testset "Sanity against LSVecOpt and bfgsMOP" begin
     cases = [c for c in LSVECOPT_REFERENCE["caso"] if !any(c["quadraticas"])]
     strong = [c for c in cases if c["variante"] == "forte"]
     standard = [c for c in cases if c["variante"] == "padrao"]
     @test length(strong) == 40 && length(standard) == 40
-    # Out of scope (E5): P2 and P6 with informed quadratics.
+    # Out of scope: P2 and P6 with informed quadratics.
     @test sort(unique(c["problema"] for c in LSVECOPT_REFERENCE["caso"] if any(c["quadraticas"]))) == [2, 6]
 
     @testset "strong variant × LSVecOpt" begin

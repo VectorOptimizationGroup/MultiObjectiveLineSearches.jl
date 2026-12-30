@@ -2,8 +2,7 @@
 #
 # Gerado por driver próprio a partir do LSVecOpt (GPL) / MINPACK-2;
 # nenhum código copiado. Arquivo de dados numéricos (referência de teste),
-# sem texto de código das fontes. Receita, driver e conferência com os papers:
-# MultiObjectiveLineSearches.jl/ResearchMemory (KNOW-005 e log da F2, 2026-12-09).
+# sem texto de código das fontes.
 #
 # Fontes (SHA-256):
 #   MINPACK-2 csrch/dcsrch.f       b5ca16e64d41b67fbc997a8e97a2f027ce780f10e5489e98f626e684f8fcf807
